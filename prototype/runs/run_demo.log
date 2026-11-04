@@ -1,0 +1,64 @@
+{
+  "case": "pitzDaily_U10",
+  "inlet_velocity": [
+    10.0,
+    0.0,
+    0.0
+  ],
+  "mesh": {
+    "ok": true,
+    "cells": 12225,
+    "failed_checks": []
+  },
+  "returncode": 0,
+  "converged": true,
+  "iterations": 281,
+  "final_residuals": {
+    "Ux": 0.000121693,
+    "Uy": 0.000983823,
+    "p": 0.000785893,
+    "epsilon": 0.000120858,
+    "k": 0.000226125
+  },
+  "final_continuity_error": 0.00338164,
+  "execution_time_s": 8.18,
+  "fatal_errors": [],
+  "mass_balance": {
+    "inflow_m3s": 0.000254,
+    "outflow_m3s": 0.000253997,
+    "imbalance_pct": 0.0011811023622019785
+  },
+  "wall_time_s": 14.9
+}
+{
+  "case": "pitzDaily_U15",
+  "inlet_velocity": [
+    15.0,
+    0.0,
+    0.0
+  ],
+  "mesh": {
+    "ok": true,
+    "cells": 12225,
+    "failed_checks": []
+  },
+  "returncode": 0,
+  "converged": true,
+  "iterations": 288,
+  "final_residuals": {
+    "Ux": 0.000143103,
+    "Uy": 0.000998853,
+    "p": 0.000845254,
+    "epsilon": 0.000125733,
+    "k": 0.000197951
+  },
+  "final_continuity_error": 0.00443467,
+  "execution_time_s": 8.25,
+  "fatal_errors": [],
+  "mass_balance": {
+    "inflow_m3s": 0.000381,
+    "outflow_m3s": 0.000381005,
+    "imbalance_pct": 0.001312335958011684
+  },
+  "wall_time_s": 14.0
+}
