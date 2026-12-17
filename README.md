@@ -15,6 +15,13 @@ simulation, then writes a short report. We develop:
 - a **Skill** (`SKILL.md`) describing the CFD workflow and the automatic checks;
 - a **benchmark** with three levels (valid case, parameter study, broken cases to diagnose).
 
+## Status
+
+- Done: Python tool layer running OpenFOAM v2406 in Docker, tested on pitzDaily (results below).
+- In progress: MCP server exposing these tools to the agent, then the Skill and the benchmark.
+
+My part: Docker setup, the Python tools in `prototype/`, and the MCP server.
+
 ## Repository
 
 - `OpenFOAM_Agent_English.pdf`: project brief.
