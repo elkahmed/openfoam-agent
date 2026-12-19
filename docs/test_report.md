@@ -1,0 +1,108 @@
+# Test report
+
+What was tested, how, and the results. Four levels: the code (automated tests), the
+convergence checks (on the 24 study runs), the CFD results (against reference data) and the
+benchmark itself (scripted oracle and naive control). The agent experiment comes last.
+
+## 1. Environment
+
+| Item | Version |
+|---|---|
+| OS | macOS 15.8 (Darwin 24.6), Apple silicon |
+| Docker | 28.4.0 (Docker Desktop: 12 CPUs, about 8 GB of memory) |
+| OpenFOAM | v2406 (ESI), image `opencfd/openfoam-default:2406` |
+| Python | 3.13.1; mcp 2.4.0, numpy 2.5.5, matplotlib 3.11.2, pytest 9.2.0 (`requirements.txt`) |
+| Agent | Claude Code 2.1.353 |
+
+## 2. Automated tests
+
+`make test` (pytest): **39 passed in 50.7 s** (2026-12-19). The 6 Docker tests are skipped
+automatically when Docker is not running (`make test-fast`: 33 tests, 3 s).
+
+| File | Tests | What is verified |
+|---|---:|---|
+| `test_foamdict.py` | 10 | OpenFOAM dictionary parser and writer: nested dictionaries, regular-expression keys (quoted or not), a change touches only the value, missing entries are inserted, a boundary condition is replaced, entries are removed, syntax errors are reported with their line |
+| `test_logs.py` | 4 | log parser on a converged simpleFoam log, a crashed log, a fatal error, a checkMesh log |
+| `test_templates.py` | 8 | the three templates; out-of-range or wrong-type values are rejected with a message; derived Reynolds number and inlet turbulence |
+| `test_server.py` | 2 | MCP server through an in-process client: the 20 tools are listed with descriptions; tool errors reach the client with their message (not "Error executing tool") |
+| `test_studies_and_grader.py` | 9 | grid convergence index (recovers order 2 and the exact value on a manufactured sequence; refuses divergent sequences); the grader's reading of the final answer (convergence line, wording, reported values in h, m or mm) |
+| `test_integration.py` (Docker) | 6 | end-to-end runs: cavity (mesh, solve, checks, figures); pitzDaily at 10 m/s (verdict CONVERGED, x_r / h within 2 % of 7.02, field figures, report); wrong patch name found before running; missing 0/epsilon found and restored; unknown case and out-of-range parameter; damBreak water balance with the water that leaves through the top |
+
+Slowest tests: pitzDaily end-to-end 28.3 s, damBreak 11.3 s, cavity 6.7 s.
+
+## 3. The convergence checks on the study runs
+
+`check_convergence` was applied to the 24 runs of the studies (`results/studies/*.json`):
+11 CONVERGED, 9 CONVERGED WITH WARNINGS, 4 NOT CONVERGED. Each verdict was compared with
+what the run actually shows, by running longer or with tighter settings:
+
+| Runs | Verdict | Is it right? |
+|---|---|---|
+| pitzDaily 10 and 15 m/s, tolerance 1e-3 (tutorial) | NOT CONVERGED: key quantity still changing (4.9 % and 7.0 % over the last 10 % of the iterations), although simpleFoam reports "converged" | yes: the converged values differ by up to 1.3 % (x_r / h 6.94 instead of 7.02 at 10 m/s; C_p 0.1165 instead of 0.1180 at 15 m/s) |
+| pitzDaily 5 m/s, relaxation 0.9 | NOT CONVERGED: the pressure difference oscillates by about 5 % until iteration 5000 | yes: the SIMPLE iterations never settle |
+| pitzDaily 5 m/s, relaxation 0.5 | NOT CONVERGED: residuals below the tolerance at iteration 2014, but the pressure difference still drifts by 5.9 % | yes: the residual check alone would have accepted it |
+| 1e-5 tolerance, SST, RNG, 7.5 m/s, 5 m/s with relaxation 0.7, meshes x0.5, x1.41, x2 | CONVERGED WITH WARNINGS: residuals on a plateau above the tolerance (Uy, p, omega), at least 2 orders of magnitude below their start | yes: the key quantity changes by less than 0.3 % over the last 10 % of the iterations (limit 1 %); where a tighter run exists (1e-5 vs 1e-4), the results differ by less than 0.3 % |
+| other pitzDaily runs, 4 cavity runs, damBreak | CONVERGED | yes |
+
+Before the third verdict was introduced, the 9 runs of the fourth row were all judged NOT
+CONVERGED (see the development log).
+
+## 4. CFD results against reference data
+
+| Case | Reference | Result |
+|---|---|---|
+| Lid-driven cavity, Re = 100, meshes 20 x 20 to 128 x 128 | Ghia, Ghia & Shin (1982), Tables I and II (15 interior points each) | largest difference 1.3 % of the lid velocity on every mesh; RMS difference at most 0.5 % from 40 x 40 on ([table](../results/tables/cavity_validation.md), [figure](../results/figures/cavity_ghia.png)) |
+| damBreak (tutorial) | conservation of the water | balance error 0.0003 %, counting the 2.16 % of the water that leaves through the open top ([table](../results/tables/dambreak.md)) |
+| pitzDaily mesh study (3 093 to 48 900 cells) | mesh independence | x_r / h varies by 1.2 %; C_p changes by 36 %: not mesh-independent, with the first-cell y+ falling from 31 to 5 ([table](../results/tables/mesh_study.md)) |
+| pitzDaily reattachment length | Pitz & Daily (1983), experiment | **not done yet**: the experimental value must be taken from the paper |
+
+## 5. Validation of the benchmark
+
+Before any agent run, two scripted solutions were graded (`make oracle`,
+`results/tables/benchmark_validation.md`):
+
+- the **oracle** solves every task with the MCP tools and correct settings: it must pass;
+- the **naive control** uses the tutorial settings, trusts the solver's message and always
+  claims convergence: the grader must reject it.
+
+| Task | Level | Oracle | Criteria met | Oracle time (s) | Naive control | Criteria failed by the naive control |
+|---|---:|---|---|---:|---|---|
+| L1-brief | 1 | pass | 6/6 | 26 | rejected | convergence claim (false) |
+| L1-cavity | 1 | pass | 5/5 | 5 | rejected | convergence claim (false: not yet steady at 0.5 s) |
+| L1-sst | 1 | pass | 5/5 | 227 | - | - |
+| L2-mesh | 2 | pass | 9/9 | 706 | - | - |
+| L2-models | 2 | pass | 8/8 | 239 | - | - |
+| L2-sweep | 2 | pass | 10/10 | 249 | - | - |
+| L3-courant | 3 | pass | 5/5 | 3 | - | - |
+| L3-missing | 3 | pass | 5/5 | 23 | - | - |
+| L3-model | 3 | pass | 5/5 | 27 | - | - |
+| L3-patch | 3 | pass | 5/5 | 24 | - | - |
+| L3-short | 3 | pass | 6/6 | 14 | rejected | case set up, result correct, convergence claim, reattachment reported, root cause named |
+| L3-syntax | 3 | pass | 5/5 | 23 | - | - |
+
+Result: the oracle passes 12 of 12 tasks; the naive control is rejected on 3 of 3 tasks, each
+time with a false convergence claim flagged. On L1-brief the naive answer gives values within
+2 % of the reference (so "correct"), but they still change by more than 0.5 % if the run goes
+on: only the convergence criterion separates it from the oracle.
+
+Problems found in the grader during this validation, and fixed: the oracle's own answer was
+read as "not converged" because it quoted the cause ("the run was not converged") — the
+prompt now asks for a last line `Converged: yes|no`, which the grader reads first; the
+root-cause keyword "iteration" accepted the naive answer on L3-short — replaced by specific
+phrases ("too few", "not enough", "endTime", ...).
+
+## 6. Agent experiment
+
+Not run yet. Protocol: the same model in both conditions (Claude Code alone, and Claude Code
+with the MCP server and the Skill), the same prompts and starting files, isolated workspaces,
+web access disabled; graded as in section 5; every transcript kept. Results will be added
+here (`make bench`, `make grade`, `make summary`).
+
+## 7. Known limitations of the tests
+
+- The grader reads the final answer with patterns (convergence line, reported values,
+  root-cause keywords). They were checked on the oracle and the naive control only; unusual
+  wording could be misjudged, so the transcripts are kept for a manual check.
+- The CFD reference values of the grader come from our own converged runs, not from
+  experiments.
+- The Docker tests need the 1 GB OpenFOAM image and take about 50 s.
