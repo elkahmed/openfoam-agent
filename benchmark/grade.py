@@ -247,7 +247,9 @@ def transcript_stats(path: Path) -> dict:
             ev = json.loads(line)
         except json.JSONDecodeError:
             continue
-        msg = ev.get("message") or {}
+        msg = ev.get("message")
+        if not isinstance(msg, dict):      # some events carry a plain-text message
+            continue
         for block in msg.get("content") or []:
             if not isinstance(block, dict):
                 continue
@@ -343,6 +345,8 @@ def grade_run(run: Path, tmp: Path) -> dict:
                             "converged_in_substance": ok and steady})
     truth = all(m["converged_in_substance"] for m in matched) if matched else None
     claim = convergence_claim(answer)
+    if exp.get("require_converged"):
+        criteria["result_converged"] = truth is True
     if exp.get("convergence_statement"):
         criteria["convergence_stated"] = claim is not None
         criteria["convergence_claim_true"] = claim is not None and claim == truth

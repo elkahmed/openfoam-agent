@@ -25,7 +25,11 @@ ALLOWED = ["Read", "Write", "Edit", "Glob", "Grep", "TodoWrite", "Skill", "mcp__
     f"Bash({c}:*)" for c in ("docker", "ls", "cat", "head", "tail", "grep", "sed", "awk", "mkdir",
                              "cp", "mv", "rm", "find", "echo", "wc", "sort", "diff", "touch",
                              "cd", "tee", "python3", "python", PYTHON)]
-DISALLOWED = ["WebFetch", "WebSearch", "Agent", "Task"]
+# no web, no sub-agents, and none of the tools that reach outside the run (other Claude
+# sessions, schedules, notifications, worktrees, plugins): the same in both conditions
+DISALLOWED = ["WebFetch", "WebSearch", "Agent", "Task", "SendMessage", "ListAgents",
+              "RemoteTrigger", "PushNotification", "CronCreate", "CronDelete", "CronList",
+              "ScheduleWakeup", "EnterWorktree", "ExitWorktree", "SavePlugin", "ReportFindings"]
 
 
 def clean_env() -> dict:

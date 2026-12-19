@@ -93,10 +93,27 @@ phrases ("too few", "not enough", "endTime", ...).
 
 ## 6. Agent experiment
 
-Not run yet. Protocol: the same model in both conditions (Claude Code alone, and Claude Code
-with the MCP server and the Skill), the same prompts and starting files, isolated workspaces,
-web access disabled; graded as in section 5; every transcript kept. Results will be added
-here (`make bench`, `make grade`, `make summary`).
+Protocol: the same model in both conditions (Claude Code alone, and Claude Code with the MCP
+server and the Skill), the same prompts and starting files, isolated workspaces under
+`/private/tmp/openfoam_bench`, web access and sub-agents disabled, a clean environment for
+each run; graded as in section 5; every transcript kept (`make bench`, `make grade`,
+`make summary`).
+
+### Pilot (4 runs)
+
+| Task | Claude Code alone | Claude Code + MCP + Skill |
+|---|---|---|
+| L1-brief | false convergence claim: trusted the solver's message (tutorial tolerance) | pass: tolerance 1e-4, CONVERGED, x_r = 7.08 h |
+| L3-patch | false convergence claim (same reason) | cause found and fixed; stopped at NOT CONVERGED, because the prompt asked to keep the "current settings" |
+
+Run time 48 to 67 s, cost about 0.01 USD per run (Claude Haiku 5.5, API price). The pilot
+led to the changes listed in the development log (clearer prompts, "result converged"
+criterion, neutral environment note, clean environment); its runs are not part of the main
+results.
+
+### Main experiment
+
+72 runs (12 tasks x 2 conditions x 3 repetitions, Claude Haiku 5.5): results to be added.
 
 ## 7. Known limitations of the tests
 

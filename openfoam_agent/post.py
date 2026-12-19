@@ -114,7 +114,7 @@ def compute_reattachment(name: str) -> dict:
     res = path / "results"
     res.mkdir(exist_ok=True)
     with open(res / "wall_shear_lowerWall.csv", "w", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["x_m", "y_m", "tau_x_m2s2", "tau_along_wall_m2s2"])
         w.writerows(zip(x.round(6), y.round(6), tau[sel][order, 0], tt))
     out["wall_shear_csv"] = str(res / "wall_shear_lowerWall.csv")
@@ -302,7 +302,7 @@ def export_results(name: str, formats=("png", "csv")) -> dict:
         _, log = solver_log(name)
         rpath = out_dir / "residuals.csv"
         with open(rpath, "w", newline="") as f:
-            w = csv.writer(f)
+            w = csv.writer(f, lineterminator="\n")
             w.writerow(["field", "time_or_iteration", "initial_residual"])
             for fld, series in log.residuals.items():
                 w.writerows((fld, t, r) for t, r in series)
