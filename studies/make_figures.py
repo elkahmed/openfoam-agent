@@ -63,6 +63,8 @@ def fmt(v, digits=3) -> str:
     if isinstance(v, float):
         if v != 0 and (abs(v) < 1e-3 or abs(v) >= 1e5):
             return f"{v:.{digits - 1}e}"
+        if abs(v) >= 10 ** digits:
+            return f"{v:,.0f}".replace(",", " ")
         return f"{v:.{digits}g}"
     return str(v)
 

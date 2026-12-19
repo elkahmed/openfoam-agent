@@ -69,7 +69,10 @@ patch" before any run; the agent applies one fix, runs once, and checks converge
 
 - Show `results/figures/experiment_success.png` and the table `results/tables/experiment_by_level.md`:
   same model, same prompts, with and without the MCP server and Skill.
-- Say what changed most (success on levels 2 and 3, no false convergence claims).
+- Say what changed: 34 of 36 runs solved with the tools against 6 of 36 without; no false
+  convergence claim with the tools against 27 of 36 without. Without the tools the agent fixes
+  every fault but takes simpleFoam's "SIMPLE solution converged" message, reached with the
+  tutorial's tolerance, as convergence: completion is not convergence.
 
 ## 4:40 - 5:00 Limits and next steps
 

@@ -84,8 +84,21 @@ schedules, notifications). The server instructions now also say to apply the adv
 failed check and run again, and to prefer the tools to shell commands. The oracle still
 passes 12 of 12 tasks with the stricter grader; the naive control is still rejected.
 
+### Main agent experiment
+
+72 runs with Claude Haiku 5.5 (12 tasks, 2 conditions, 3 repetitions), 1.04 USD in all at API
+prices. With the MCP server and Skill: 34 of 36 runs solved and no false convergence claim;
+without: 6 of 36 solved and 27 false convergence claims, all of them the tutorial's residual
+tolerance reported as convergence. Results, statistics and the two failures with the tools
+(checked by hand) are in the test report, section 6. The summary now adds a per-task sign
+test, because the runs of one task are not independent.
+
+The measured reattachment length of Pitz & Daily (1983) was found in a DOE report that
+compares LES with this experiment (see the problems table); the turbulence-model table and
+figure now compare with it.
+
 ## Still to do
 
-- Main agent experiment (72 runs: 12 tasks, 2 conditions, 3 repetitions, Claude Haiku 5.5):
-  results to be added to the test report.
-- Technical report, demo video.
+- Technical report, demo video, final slides, the table of who did what.
+- Options: an ablation (the MCP server alone, the Skill alone), tasks on damBreak (the third
+  template is not in the benchmark yet), a second agent on the same MCP server.
