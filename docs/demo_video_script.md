@@ -73,7 +73,7 @@ patch" before any run; the agent applies one fix, runs once, and checks converge
 
 ## 4:40 - 5:00 Limits and next steps
 
-- 2D RANS with wall functions; one geometry family per template; the experimental reattachment
-  length of Pitz & Daily is needed for a direct comparison.
+- 2D RANS with wall functions; one geometry family per template; the comparison with the
+  experiment rests on one number (7 h, known to the nearest step height).
 - Next: more solvers (pimpleFoam for the oscillating low-velocity case), 3D geometry with
   snappyHexMesh, a second agent (Codex) on the same MCP server.

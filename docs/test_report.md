@@ -54,7 +54,7 @@ CONVERGED (see the development log).
 | Lid-driven cavity, Re = 100, meshes 20 x 20 to 128 x 128 | Ghia, Ghia & Shin (1982), Tables I and II (15 interior points each) | largest difference 1.3 % of the lid velocity on every mesh; RMS difference at most 0.5 % from 40 x 40 on ([table](../results/tables/cavity_validation.md), [figure](../results/figures/cavity_ghia.png)) |
 | damBreak (tutorial) | conservation of the water | balance error 0.0003 %, counting the 2.16 % of the water that leaves through the open top ([table](../results/tables/dambreak.md)) |
 | pitzDaily mesh study (3 093 to 48 900 cells) | mesh independence | x_r / h varies by 1.2 %; C_p changes by 36 %: not mesh-independent, with the first-cell y+ falling from 31 to 5 ([table](../results/tables/mesh_study.md)) |
-| pitzDaily reattachment length | Pitz & Daily (1983), experiment | **not done yet**: the experimental value must be taken from the paper |
+| pitzDaily reattachment length, 4 turbulence models at 10 m/s | Pitz & Daily (1983), experiment: 7 step heights at Re_h = 22 100, quoted to the nearest step height by Cannon et al. (2001) ([source](../validation/pitz_daily1983.json)) | k-epsilon 7.02 h (+0.3 %); RNG 7.65 h (+9 %), SST 7.88 h (+13 %), realizable 8.17 h (+17 %, on the contraction wall) ([table](../results/tables/turbulence_models.md), [figure](../results/figures/turbulence_models_reattachment.png)) |
 
 ## 5. Validation of the benchmark
 

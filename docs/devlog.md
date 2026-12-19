@@ -57,7 +57,7 @@ CFD studies (`studies/`), validation data (`validation/ghia1982_re100.csv`), ben
 | Cavity figures failed on the 128 x 128 mesh | cell centres are written with 6 significant digits, so equal coordinates differ in the last digit and the grid could not be rebuilt by sorting | cells are placed on the grid from their coordinates |
 | Pure water (alpha = 1) and round-off values just below 0 were left blank in the damBreak figures | contour levels did not include the extreme values | padded contour levels |
 | The GCI procedure gave an "extrapolated" pressure-rise coefficient that made no sense | the convergence ratio is above 1: the meshes do not converge monotonically, because the first-cell y+ falls from 31 to 5 and the wall functions change regime | convergence ratio checked before any extrapolation; the limitation is stated |
-| The experimental reattachment length of Pitz & Daily (1983) could not be retrieved online | publisher pages are not accessible to us from here | to be added from the paper itself |
+| The experimental reattachment length of Pitz & Daily (1983) could not be retrieved online | the publisher's page is not accessible to us | taken from a DOE report that compares LES with this experiment (Cannon et al. 2001, OSTI 832877): 7 step heights at Re_h = 22 100, stored with its source and quote in `validation/pitz_daily1983.json` |
 
 ### Pilot of the agent experiment
 
@@ -88,5 +88,4 @@ passes 12 of 12 tasks with the stricter grader; the naive control is still rejec
 
 - Main agent experiment (72 runs: 12 tasks, 2 conditions, 3 repetitions, Claude Haiku 5.5):
   results to be added to the test report.
-- Add the experimental reattachment length of Pitz & Daily (1983).
 - Technical report, demo video.
