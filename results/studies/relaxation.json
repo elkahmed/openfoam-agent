@@ -1,0 +1,96 @@
+[
+ {
+  "case": "pitz_U5_kEpsilon_m1_tol0.0001_relax0.7",
+  "template": "pitzDaily",
+  "parameters": {
+   "inlet_velocity": 5,
+   "turbulence_model": "kEpsilon",
+   "mesh_refinement": 1.0,
+   "residual_tolerance": 0.0001,
+   "max_iterations": 5000,
+   "relaxation_factor": 0.7
+  },
+  "cells": 12225,
+  "status": "completed",
+  "time_steps": 5000,
+  "solver_message": null,
+  "last_time": 5000.0,
+  "converged": true,
+  "verdict": "CONVERGED WITH WARNINGS: residuals above the tolerance (Uy 1.4e-04 > 0.0001, flat, p 3.0e-03 > 0.001, flat) after dropping by at least 2 orders of magnitude, but the key quantity is stable and mass is conserved: the solution no longer changes",
+  "warnings": [
+   "residuals above the tolerance (Uy 1.4e-04 > 0.0001, flat, p 3.0e-03 > 0.001, flat) after dropping by at least 2 orders of magnitude, but the key quantity is stable and mass is conserved: the solution no longer changes"
+  ],
+  "checks": {
+   "solver finished cleanly": true,
+   "residuals below tolerance": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 0.0006724274889041192,
+  "reattachment_x_m": 0.1746,
+  "reattachment_over_h": 6.874,
+  "dp_in_out": -0.9349707,
+  "pressure_rise_coefficient": 0.074797656,
+  "mass_imbalance_pct_final": 0.0,
+  "execution_time_s": 141.54,
+  "yplus": {
+   "upperWall": {
+    "min": 2.4001,
+    "max": 10.1809,
+    "average": 5.69593
+   },
+   "lowerWall": {
+    "min": 0.0566333,
+    "max": 13.2696,
+    "average": 6.45231
+   }
+  },
+  "wall_time_s": 10.3
+ },
+ {
+  "case": "pitz_U5_kEpsilon_m1_tol0.0001_relax0.5",
+  "template": "pitzDaily",
+  "parameters": {
+   "inlet_velocity": 5,
+   "turbulence_model": "kEpsilon",
+   "mesh_refinement": 1.0,
+   "residual_tolerance": 0.0001,
+   "max_iterations": 5000,
+   "relaxation_factor": 0.5
+  },
+  "cells": 12225,
+  "status": "completed",
+  "time_steps": 2014,
+  "solver_message": "SIMPLE solution converged in 2014 iterations",
+  "last_time": 2014.0,
+  "converged": false,
+  "verdict": "NOT CONVERGED: failed checks: key quantity stable",
+  "warnings": [],
+  "checks": {
+   "solver finished cleanly": true,
+   "residuals below tolerance": true,
+   "mass conservation": true,
+   "key quantity stable": false
+  },
+  "key_quantity_rel_change": 0.059184671603056814,
+  "reattachment_x_m": 0.17391,
+  "reattachment_over_h": 6.847,
+  "dp_in_out": -0.9575013,
+  "pressure_rise_coefficient": 0.076600104,
+  "mass_imbalance_pct_final": 0.0,
+  "execution_time_s": 75.83,
+  "yplus": {
+   "upperWall": {
+    "min": 2.37367,
+    "max": 10.1855,
+    "average": 5.68514
+   },
+   "lowerWall": {
+    "min": 0.0983474,
+    "max": 13.3569,
+    "average": 6.55377
+   }
+  },
+  "wall_time_s": 7.8
+ }
+]

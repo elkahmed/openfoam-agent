@@ -1,0 +1,44 @@
+# Ghia, U., Ghia, K. N. & Shin, C. T. (1982). High-Re solutions for incompressible flow using the
+# Navier-Stokes equations and a multigrid method. J. Comput. Phys. 48(3), 387-411.
+# Lid-driven square cavity, Re = 100. Coordinates normalised by the cavity side L,
+# velocities by the lid velocity.
+# Table I: u along the vertical line through the geometric centre (x = 0.5).
+# Table II: v along the horizontal line through the geometric centre (y = 0.5).
+# Values transcribed by I. Pribec (ivan-pi) on GitHub:
+#   https://gist.github.com/ivan-pi/3e9326d18a366ffe6a8e5bfda6353219 (Table I)
+#   https://gist.github.com/ivan-pi/caa6c6737d36a9140fbcf2ea59c78b3c (Table II)
+table,coordinate,velocity
+I,1.0000,1.00000
+I,0.9766,0.84123
+I,0.9688,0.78871
+I,0.9609,0.73722
+I,0.9531,0.68717
+I,0.8516,0.23151
+I,0.7344,0.00332
+I,0.6172,-0.13641
+I,0.5000,-0.20581
+I,0.4531,-0.21090
+I,0.2813,-0.15662
+I,0.1719,-0.10150
+I,0.1016,-0.06434
+I,0.0703,-0.04775
+I,0.0625,-0.04192
+I,0.0547,-0.03717
+I,0.0000,0.00000
+II,1.0000,0.00000
+II,0.9688,-0.05906
+II,0.9609,-0.07391
+II,0.9531,-0.08864
+II,0.9453,-0.10313
+II,0.9063,-0.16914
+II,0.8594,-0.22445
+II,0.8047,-0.24533
+II,0.5000,0.05454
+II,0.2344,0.17527
+II,0.2266,0.17507
+II,0.1563,0.16077
+II,0.0938,0.12317
+II,0.0781,0.10890
+II,0.0703,0.10091
+II,0.0625,0.09233
+II,0.0000,0.00000

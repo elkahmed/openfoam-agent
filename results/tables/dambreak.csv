@@ -1,0 +1,11 @@
+quantity,value
+cells,2268
+time steps (adaptive),501
+end time (s),1.0
+maximum Courant number (maxCo = 1),1.32905
+"water volume at t = 0 (m3, domain 14.6 mm thick)",0.0006460986
+water volume change in the domain (%),-2.162719436321332
+water that left through the open top (% of the initial volume),2.1624826333962313
+water balance error (%),0.00023680292510080205
+verdict,CONVERGED
+solver time (s),11.88
