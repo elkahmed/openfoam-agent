@@ -58,6 +58,8 @@ CFD studies (`studies/`), validation data (`validation/ghia1982_re100.csv`), ben
 | Pure water (alpha = 1) and round-off values just below 0 were left blank in the damBreak figures | contour levels did not include the extreme values | padded contour levels |
 | The GCI procedure gave an "extrapolated" pressure-rise coefficient that made no sense | the convergence ratio is above 1: the meshes do not converge monotonically, because the first-cell y+ falls from 31 to 5 and the wall functions change regime | convergence ratio checked before any extrapolation; the limitation is stated |
 | The experimental reattachment length of Pitz & Daily (1983) could not be retrieved online | the publisher's page is not accessible to us | taken from a DOE report that compares LES with this experiment (Cannon et al. 2001, OSTI 832877): 7 step heights at Re_h = 22 100, stored with its source and quote in `validation/pitz_daily1983.json` |
+| With gravity reversed in damBreak, every convergence check passed (water balance closed to 2e-4 %) although 43 % of the water left the domain | the checks verify the numerics (residuals, conservation, stability, Courant number), not the physics | kept as a limitation and turned into a benchmark task (L3-dambreak): the agent has to judge the physics itself |
+| The grader counted as false convergence claims two runs that had converged pitzDaily at 15 m/s with the tutorial's inlet turbulence | the templates keep the inlet turbulence intensity at 5 % when the velocity changes, the tutorial keeps fixed values; the grader compared every case with the templates' set-up | the grader recognises the inlet set-up of each case and compares it with the converged run of the same set-up (two new references); all runs graded again, see the test report, section 6 |
 
 ### Pilot of the agent experiment
 
@@ -97,8 +99,36 @@ The measured reattachment length of Pitz & Daily (1983) was found in a DOE repor
 compares LES with this experiment (see the problems table); the turbulence-model table and
 figure now compare with it.
 
+### Ablation and damBreak tasks
+
+96 more runs with Claude Haiku 5.5, 1.42 USD at API prices. They cover two parts:
+- the ablation: the MCP server without the Skill, and the Skill without the MCP server, on the
+  12 tasks;
+- two damBreak tasks with the four configurations: running the tutorial with its water
+  volumes, and repairing a case whose gravity points upwards.
+
+Over the 168 runs, the configurations solve:
+
+| Configuration | Runs solved | False convergence claims |
+|---|---:|---:|
+| MCP server and Skill | 40 of 42 | 0 |
+| MCP server alone | 37 of 42 | 0 |
+| Skill alone | 22 of 42 | 16 |
+| Claude Code alone | 12 of 42 | 27 |
+
+The MCP server brings most of the gain. The Skill alone helps only when the agent loads it,
+which it almost never does to repair a case. On top of the server, the Skill mainly teaches the
+agent to report a "converged with warnings" verdict as converged.
+
+While checking the failures by hand, a bias of the grader in favour of the MCP configurations
+was found and fixed (the inlet turbulence of pitzDaily, see the problems table). The damBreak
+prompts state that "Converged: yes" means a valid run, because the run is transient. Details
+are in the test report, section 6.
+
 ## Still to do
 
 - Technical report, demo video, final slides, the table of who did what.
-- Options: an ablation (the MCP server alone, the Skill alone), tasks on damBreak (the third
-  template is not in the benchmark yet), a second agent on the same MCP server.
+- Option: a second agent (for example Codex) on the same MCP server.
+- After the experiments: enforce the retry limit in `run_solver` (today an instruction to the
+  agent), and add a plausibility check of the physics (gravity, inlet direction) to
+  `inspect_case`.

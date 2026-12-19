@@ -3,6 +3,7 @@ PY     ?= .venv/bin/python
 MODEL  ?= haiku
 REPS   ?= 1
 JOBS   ?= 3
+CONDITIONS ?= baseline mcp mcp_only skill_only
 
 .PHONY: setup image test test-fast server studies figures references oracle bench grade archive summary clean
 
@@ -35,8 +36,8 @@ oracle:           ## scripted solutions (must pass) and naive control (must be r
 	$(PY) -m benchmark.grade /private/tmp/openfoam_bench/oracle && \
 	$(PY) -m benchmark.summarize --validation /private/tmp/openfoam_bench/oracle
 
-bench:            ## agent runs (uses the Claude account of `claude`): make bench MODEL=haiku REPS=2
-	$(PY) -m benchmark.run --model $(MODEL) --reps $(REPS) -j $(JOBS)
+bench:            ## agent runs (uses the Claude account of `claude`): make bench MODEL=haiku REPS=3
+	$(PY) -m benchmark.run --model $(MODEL) --conditions $(CONDITIONS) --reps $(REPS) -j $(JOBS)
 
 grade:            ## grade the agent runs of MODEL
 	$(PY) -m benchmark.grade /private/tmp/openfoam_bench/$(MODEL)

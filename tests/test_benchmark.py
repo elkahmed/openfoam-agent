@@ -1,0 +1,78 @@
+"""Benchmark harness: the four agent configurations, the statistics, the number parsing and
+the detection of the pitzDaily inlet set-up by the grader."""
+import json
+
+import pytest
+
+from benchmark.grade import inlet_turbulence, sci_numbers
+from benchmark.summarize import compare, fisher_exact, sign_test
+from benchmark.workspace import get_task, prepare
+
+
+@pytest.mark.parametrize("condition, server, skill", [
+    ("baseline", False, False), ("mcp", True, True),
+    ("mcp_only", True, False), ("skill_only", False, True)])
+def test_configurations_differ_only_by_the_server_and_the_skill(tmp_path, condition, server, skill):
+    work = prepare(get_task("L1-brief"), condition, tmp_path / condition)
+    servers = json.loads((work / "mcp.json").read_text())["mcpServers"]
+    assert ("openfoam" in servers) is server
+    assert (work / ".claude" / "skills" / "openfoam-cfd" / "SKILL.md").exists() is skill
+    assert sorted(p.name for p in work.iterdir()) == \
+        sorted(["mcp.json", "runs", "task.json"] + ([".claude"] if skill else []))
+    assert json.loads((work / "task.json").read_text())["condition"] == condition
+
+
+def test_water_volumes_in_scientific_notation():
+    vals = sci_numbers("6.461e-4 m3 at the start, 6.32 × 10⁻⁴ m³ at the end; 6.46 x 10^-4; 0.646 L")
+    assert vals == pytest.approx([6.461e-4, 6.32e-4, 6.46e-4, 0.646])
+
+
+def test_fisher_and_sign_test():
+    assert fisher_exact(34, 2, 6, 30) == pytest.approx(8.7e-12, rel=0.05)
+    assert fisher_exact(3, 3, 3, 3) == pytest.approx(1.0)
+    assert sign_test(10, 0) == pytest.approx(2 / 2 ** 10)
+    assert sign_test(0, 0) == 1.0
+
+
+def test_compare_on_the_tasks_both_configurations_ran():
+    def g(task, cond, ok, false=False):
+        return {"task": task, "condition": cond, "success": ok, "false_convergence_claim": false}
+    grades = [g("a", "mcp", True), g("a", "mcp", True), g("a", "baseline", False, True),
+              g("a", "baseline", True), g("b", "mcp", True), g("b", "baseline", True),
+              g("c", "baseline", False)]
+    t = compare(grades, "mcp", "baseline")
+    assert t["tasks"] == 2                                  # task c has no mcp run
+    assert t["success"]["mcp"] == [3, 0] and t["success"]["baseline"] == [2, 1]
+    assert t["success"]["tasks_better_worse_equal"] == [1, 0, 1]
+    assert t["false_convergence_claim"]["tasks_fewer_more_equal"] == [1, 0, 1]
+
+
+def _field(case, name, internal, inlet):
+    (case / "0").mkdir(parents=True, exist_ok=True)
+    (case / "0" / name).write_text(
+        "FoamFile { version 2.0; format ascii; class volScalarField; object " + name + "; }\n"
+        f"dimensions [0 2 -2 0 0 0 0];\ninternalField uniform {internal};\n"
+        "boundaryField\n{\n    inlet\n    {\n" + inlet + "\n    }\n"
+        "    outlet\n    {\n        type zeroGradient;\n    }\n}\n")
+
+
+@pytest.mark.parametrize("U, k, eps, expected", [
+    (15, "type fixedValue; value uniform 0.375;", "type fixedValue; value uniform 14.855;", "tutorial"),
+    (15, "type fixedValue; value uniform 0.84375;", "type fixedValue; value uniform 50.13;", "scaled"),
+    (15, "type turbulentIntensityKineticEnergyInlet; intensity 0.05; value uniform 0.375;",
+     "type turbulentMixingLengthDissipationRateInlet; mixingLength 0.00254; value uniform 14.855;",
+     "scaled"),
+    (10, "type fixedValue; value uniform 0.375;", "type fixedValue; value uniform 14.855;", "scaled"),
+    (15, "type fixedValue; value uniform 0.5;", "type fixedValue; value uniform 14.855;", "other")])
+def test_inlet_turbulence_set_up(tmp_path, U, k, eps, expected):
+    _field(tmp_path, "k", 0.375, k)
+    _field(tmp_path, "epsilon", 14.855, eps)
+    s = {"driven_velocity": U, "driven_patch": "inlet", "model": "kEpsilon"}
+    assert inlet_turbulence(tmp_path, s) == expected
+
+
+def test_inlet_turbulence_reads_the_internal_field_macro(tmp_path):
+    _field(tmp_path, "k", 0.375, "type fixedValue; value uniform 0.375;")
+    _field(tmp_path, "omega", 440.15, "type fixedValue; value $internalField;")
+    s = {"driven_velocity": 10, "driven_patch": "inlet", "model": "kOmegaSST"}
+    assert inlet_turbulence(tmp_path, s) == "scaled"

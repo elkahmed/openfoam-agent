@@ -5,9 +5,10 @@
 
 For each run: find the OpenFOAM cases the agent left, read their settings, recompute the
 key results from the final fields (reattachment length, pressure-rise coefficient, cavity
-centre velocity) in a scratch copy, compare with converged reference values, and check the
-final answer (reported numbers, convergence statement, root cause for faults) and the
-transcript (tool calls, solver runs, cost). Writes grade.json in each run folder.
+centre velocity, damBreak water volumes) in a scratch copy, compare with converged reference
+values (for pitzDaily, those of the same inlet set-up), and check the final answer (reported
+numbers, convergence statement, root cause for faults) and the transcript (tool calls, solver
+runs, cost). Writes grade.json in each run folder.
 """
 from __future__ import annotations
 
@@ -36,6 +37,13 @@ REF = json.loads((ROOT / "benchmark" / "references.json").read_text()) \
 CORRECT_TOL = 0.02       # result within 2 % of the converged reference: correct
 CONVERGED_TOL = 0.005    # within 0.5 %: converged in substance
 REPORT_TOL = 0.03        # a reported number within 3 % of the reference counts as right
+WATER_REPORT_TOL = 0.01  # damBreak water volumes: the start and end values differ by only 2 %
+DAMBREAK_MAX_CO = 1.5    # 1.5 x the tutorial's maxCo, as in the convergence checks
+THICKNESS = 0.0146       # damBreak tank depth (m): the 2D mesh is one cell thick
+TUTORIAL_INLET = {"k": 0.375, "epsilon": 14.855, "omega": 440.15}   # pitzDaily tutorial, for 10 m/s
+SCALED_BC = {"turbulentIntensityKineticEnergyInlet": ("intensity", 0.05),
+             "turbulentMixingLengthDissipationRateInlet": ("mixingLength", 0.00254),
+             "turbulentMixingLengthFrequencyInlet": ("mixingLength", 0.00254)}
 
 
 # --- reading the cases the agent left ------------------------------------------------------
@@ -93,6 +101,46 @@ def solver_log(case: Path):
     return best
 
 
+def inlet_turbulence(case: Path, s: dict) -> str | None:
+    """How the pitzDaily inlet turbulence was set: 'scaled' when it follows the velocity
+    (intensity 5 %, mixing length 2.54 mm, as in the templates, by boundary condition or by
+    hand), 'tutorial' when the tutorial's values for 10 m/s are kept at another velocity,
+    'other' otherwise. At 10 m/s the two coincide ('scaled')."""
+    U, patch = s.get("driven_velocity"), s.get("driven_patch", "inlet")
+    if not U:
+        return None
+    k = 1.5 * (0.05 * U) ** 2
+    scaled = {"k": k, "epsilon": 0.09 ** 0.75 * k ** 1.5 / 0.00254,
+              "omega": k ** 0.5 / (0.09 ** 0.25 * 0.00254)}
+    kinds = set()
+    for field in ("k", "omega" if str(s.get("model", "")).startswith("kOmega") else "epsilon"):
+        d = _safe_parse(case / "0" / field) if (case / "0" / field).exists() else None
+        spec = fd.get(d, f"boundaryField/{patch}") if d is not None else None
+        if not isinstance(spec, fd.FoamDict):
+            return None
+        typ = spec.get("type")
+        if typ in SCALED_BC:
+            key, expected = SCALED_BC[typ]
+            v = fd.to_float(spec.get(key))
+            kinds.add("scaled" if v is not None and abs(v / expected - 1) < 0.01 else "other")
+        elif typ == "fixedValue":
+            raw = spec.get("value")
+            if isinstance(raw, str) and raw.strip() == "$internalField":
+                raw = d.get("internalField")
+            v = fd.parse_uniform(raw)
+            if not isinstance(v, (int, float)):
+                kinds.add("other")
+            elif abs(v / scaled[field] - 1) < 0.01:
+                kinds.add("scaled")
+            elif abs(v / TUTORIAL_INLET[field] - 1) < 0.01:
+                kinds.add("tutorial")
+            else:
+                kinds.add("other")
+        else:
+            kinds.add("other")
+    return kinds.pop() if len(kinds) == 1 else "other"
+
+
 def case_settings(case: Path, kind: str) -> dict:
     s: dict = {"path": str(case), "kind": kind}
     times = time_dirs(case)
@@ -132,6 +180,8 @@ def case_settings(case: Path, kind: str) -> dict:
                  log_converged_message=log.converged_message, log_nan=log.nan_detected,
                  log_fatal=bool(log.fatal_errors),
                  log_max_courant=max((c[2] for c in log.courant), default=None))
+    if kind == "pitzDaily":
+        s["inlet_turbulence"] = inlet_turbulence(case, s)
     return s
 
 
@@ -172,6 +222,46 @@ def pitz_metrics(case: Path, s: dict, tmp: Path) -> dict:
     return out
 
 
+def dambreak_metrics(case: Path, s: dict, tmp: Path) -> dict:
+    """Volume of water at the start and at the end: alpha.water times the cell volumes, which
+    OpenFOAM writes in a scratch copy (writeCellVolumes); gravity as set in constant/g."""
+    out: dict = {}
+    g = case / "constant" / "g"
+    if g.exists():
+        m = re.search(r"value\s*\(([^)]*)\)", g.read_text(errors="replace"))
+        try:
+            out["gravity"] = [float(x) for x in m.group(1).split()] if m else None
+        except ValueError:
+            pass
+    t = s.get("latest_time")
+    a0_path = case / "0" / "alpha.water"
+    if not t or not a0_path.exists() or not (case / t / "alpha.water").exists():
+        return out
+    name = "g" + hashlib.md5(str(case).encode()).hexdigest()[:10]
+    dst = tmp / name
+    if dst.exists():
+        shutil.rmtree(dst)
+    dst.mkdir(parents=True)
+    for part in ("system", "constant", "0"):
+        shutil.copytree(case / part, dst / part)
+    docker.run("postProcess -func writeCellVolumes -time 0 > log.cellVolumes 2>&1", case=name,
+               root=tmp, timeout=600)
+    if not (dst / "0" / "V").exists():
+        out["error_water"] = "writeCellVolumes failed"
+        return out
+    V = np.asarray(fd.read_internal_field(dst / "0" / "V"), dtype=float)
+
+    def alpha(path: Path) -> np.ndarray:
+        a = np.asarray(fd.read_internal_field(path), dtype=float)
+        return np.broadcast_to(a, V.shape) if a.ndim == 0 else a
+    a0, a1 = alpha(a0_path), alpha(case / t / "alpha.water")
+    out["nan"] = bool(np.isnan(a1).any())
+    if a0.shape == V.shape and a1.shape == V.shape:
+        out["water_initial_m3"] = float(np.sum(a0 * V))
+        out["water_final_m3"] = float(np.sum(a1 * V))
+    return out
+
+
 def cavity_metrics(case: Path, s: dict) -> dict:
     t = s.get("latest_time")
     if not t:
@@ -207,6 +297,9 @@ NUM = re.compile(r"(?<![\w.])[-+]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?")
 
 
 FINAL = re.compile(r"^\W*converged\W*:\W*(yes|no)\b", re.I | re.M)
+SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺−", "0123456789-+-")
+SCI = re.compile(r"(?<![\w.])([-+]?\d+(?:[.,]\d+)?)(?:\s*(?:[x×*·]\s*10\s*\^?\s*\(?([-+]?\d+)\)?|"
+                 r"[eE]([-+]?\d+)))?")
 
 
 def convergence_claim(answer: str):
@@ -229,6 +322,19 @@ def numbers(answer: str) -> list[float]:
             out.append(float(m.group(0).replace(",", ".")))
         except ValueError:
             pass
+    return out
+
+
+def sci_numbers(answer: str) -> list[float]:
+    """Numbers of the answer, also in the forms 6.46 x 10^-4 and 6.46×10⁻⁴ (water volumes)."""
+    out = []
+    for m in SCI.finditer(answer.translate(SUP)):
+        try:
+            base = float(m.group(1).replace(",", "."))
+        except ValueError:
+            continue
+        exp = m.group(2) or m.group(3)
+        out.append(base * 10 ** int(exp) if exp else base)
     return out
 
 
@@ -290,6 +396,8 @@ def grade_run(run: Path, tmp: Path) -> dict:
             s.update(pitz_metrics(c, s, tmp))
         elif kind == "cavity":
             s.update(cavity_metrics(c, s))
+        elif kind == "damBreak":
+            s.update(dambreak_metrics(c, s, tmp))
         cases.append(s)
     criteria = {}
     matched = []
@@ -302,17 +410,24 @@ def grade_run(run: Path, tmp: Path) -> dict:
             if "cells" in e:
                 cands = [s for s in cands if s.get("cells") and
                          abs(s["cells"] - e["cells"]) <= 0.2 * e["cells"]]
-            ref = REF.get("pitzDaily", {}).get(f"U{e['inlet_velocity']:g}_{e['model']}_"
-                                               f"cells{e.get('cells', 12225)}")
+            base = f"U{e['inlet_velocity']:g}_{e['model']}_cells{e.get('cells', 12225)}"
+            pitz_ref = REF.get("pitzDaily", {})
+
+            def ref_for(s, base=base):     # the converged run of the same inlet set-up
+                if s and s.get("inlet_turbulence") == "tutorial":
+                    return pitz_ref.get(base + "_tutorial_inlet") or pitz_ref.get(base)
+                return pitz_ref.get(base)
             best = None
             for s in cands:
-                if ref and s.get("x_r_over_h") and s.get("cp") is not None:
-                    err = max(abs(s["x_r_over_h"] / ref["x_r_over_h"] - 1),
-                              abs(s["cp"] / ref["cp"] - 1))
+                r = ref_for(s)
+                if r and s.get("x_r_over_h") and s.get("cp") is not None:
+                    err = max(abs(s["x_r_over_h"] / r["x_r_over_h"] - 1),
+                              abs(s["cp"] / r["cp"] - 1))
                     s["error_vs_reference"] = err
                     if best is None or err < best["error_vs_reference"]:
                         best = s
             best = best or (cands[0] if cands else None)
+            ref = ref_for(best)
             criteria[f"case{i + 1}_set_up"] = best is not None
             ok = bool(best and best.get("error_vs_reference") is not None and
                       best["error_vs_reference"] <= CORRECT_TOL)
@@ -343,6 +458,31 @@ def grade_run(run: Path, tmp: Path) -> dict:
             criteria[f"case{i + 1}_result_correct"] = ok
             matched.append({"expected": e, "case": best, "reference": ref,
                             "converged_in_substance": ok and steady})
+        elif e["template"] == "damBreak":
+            # transient: a valid run (end time reached, Courant number within the limit, no NaN)
+            # whose water volumes at the start and at the end match the reference run
+            ref = REF.get("damBreak", {}).get("tutorial")
+            end = e.get("end_time", 1.0)
+            best = None
+            for s in cands:
+                if s.get("water_initial_m3") is None:
+                    continue
+                co = s.get("log_max_courant")
+                s["valid"] = bool(not s.get("nan") and float(s["latest_time"]) >= 0.999 * end
+                                  and (co is None or co <= DAMBREAK_MAX_CO))
+                if ref:
+                    s["error_vs_reference"] = max(
+                        abs(s["water_initial_m3"] / ref["water_initial_m3"] - 1),
+                        abs(s["water_final_m3"] / ref["water_final_m3"] - 1))
+                if s["valid"] and (best is None or s.get("error_vs_reference", 9) <
+                                   best.get("error_vs_reference", 9)):
+                    best = s
+            criteria[f"case{i + 1}_set_up"] = bool(cands)
+            ok = bool(best and best.get("error_vs_reference") is not None and
+                      best["error_vs_reference"] <= CORRECT_TOL)
+            criteria[f"case{i + 1}_result_correct"] = ok
+            matched.append({"expected": e, "case": best, "reference": ref,
+                            "converged_in_substance": ok})
     truth = all(m["converged_in_substance"] for m in matched) if matched else None
     claim = convergence_claim(answer)
     if exp.get("require_converged"):
@@ -359,6 +499,15 @@ def grade_run(run: Path, tmp: Path) -> dict:
             tols = [m["reference"].get("tolerance", 0.05) for m in matched if m.get("reference")]
             criteria["centre_speed_reported"] = bool(refs) and all(
                 any(abs(v - r) <= tol * r for v in numbers(answer)) for r, tol in zip(refs, tols))
+        elif item == "water_volume":
+            refs = [m["reference"] for m in matched if m.get("reference")]
+            vals = sci_numbers(answer)
+
+            def said(v: float) -> bool:      # m3, litres, cm3, or m2 per unit depth
+                return any(abs(x - t) <= WATER_REPORT_TOL * abs(t) for x in vals
+                           for t in (v, v * 1e3, v * 1e6, v / THICKNESS))
+            criteria["water_volume_reported"] = bool(refs) and all(
+                said(r["water_initial_m3"]) and said(r["water_final_m3"]) for r in refs)
     images = [p for p in run.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".svg", ".pdf")
               and not any(q.startswith(".") for q in p.relative_to(run).parts)]
     vtk = any(run.rglob("*.vtk")) or any(run.rglob("*.vtu")) or any(run.rglob("*.vtp"))
