@@ -3,9 +3,15 @@
     python -m benchmark.references      # writes benchmark/references.json
 
 pitzDaily: reattachment length x_r/h and pressure-rise coefficient C_p of converged runs
-(residual tolerance 1e-4) for each velocity / model / mesh used by the tasks.
+(residual tolerance 1e-4) for each velocity / model / mesh used by the tasks. The templates
+keep the inlet turbulence intensity at 5 % when the velocity changes; an agent that copies the
+tutorial and changes only the velocity keeps the tutorial's inlet k and epsilon (set for
+10 m/s), which changes the result: the keys ending in _tutorial_inlet are converged runs of
+that set-up, at the velocities of the tasks other than 10 m/s.
 Cavity: velocity magnitude at the centre (average of the 4 cells around it) and the time
 after which it stays within 1 % of its final value.
+damBreak: volume of water at the start and at t = 1 s of the tutorial run, computed as the
+grader does (alpha.water times the cell volumes).
 """
 from __future__ import annotations
 
@@ -21,7 +27,7 @@ os.environ.setdefault("OPENFOAM_AGENT_RUNS", str(ROOT / "runs" / "studies"))
 from openfoam_agent import case as case_mod  # noqa: E402
 from openfoam_agent import checks  # noqa: E402
 
-from .grade import cavity_metrics, case_settings  # noqa: E402
+from .grade import TUTORIAL_INLET, cavity_metrics, case_settings, dambreak_metrics, pitz_metrics  # noqa: E402
 
 STUDIES = ROOT / "results" / "studies"
 
@@ -41,6 +47,41 @@ def cavity_reference(name: str) -> dict:
             "cells": s.get("cells")}
 
 
+def pitz_tutorial_inlet(U: float) -> dict:
+    """Converged pitzDaily (k-epsilon, default mesh) at velocity U with the tutorial's inlet k and
+    epsilon kept as fixed values, computed with the grader's own functions. This set-up
+    converges more slowly: the residual tolerance is tightened until the convergence checks
+    pass (verdict CONVERGED, with or without warnings, as for the study runs)."""
+    import tempfile
+    import openfoam_agent as oa
+    from openfoam_agent import foamdict as fd
+    name = f"ref_pitz_U{U:g}_tutorial_inlet"
+    for tol in (1e-4, 1e-5, 1e-6):
+        oa.create_case(name, "pitzDaily", {"inlet_velocity": U, "residual_tolerance": tol,
+                                           "max_iterations": 20000, "relaxation_factor": 0.7},
+                       overwrite=True)
+        path = case_mod.case_dir(name)
+        for field in ("k", "epsilon"):
+            f = path / "0" / field
+            f.write_text(fd.set_dict(f.read_text(), "boundaryField/inlet", {
+                "type": "fixedValue", "value": f"uniform {TUTORIAL_INLET[field]:g}"}))
+        oa.generate_mesh(name)
+        oa.run_solver(name)
+        verdict = oa.check_convergence(name)["verdict"]
+        if verdict.startswith("CONVERGED"):      # as the study runs used for the other keys
+            break
+    else:
+        raise RuntimeError(f"{name} did not converge: {verdict}")
+    s = case_settings(path, "pitzDaily")
+    runs = os.environ["OPENFOAM_AGENT_RUNS"]
+    with tempfile.TemporaryDirectory(prefix="ref_", dir="/private/tmp") as tmp:
+        m = pitz_metrics(path, s, Path(tmp))
+    os.environ["OPENFOAM_AGENT_RUNS"] = runs          # pitz_metrics points it at its scratch copy
+    return {"x_r_over_h": m["x_r_over_h"], "cp": m["cp"], "case": name, "verdict": verdict,
+            "residual_tolerance": tol, "iterations": s.get("log_iterations"),
+            "inlet_turbulence": "tutorial"}
+
+
 def main() -> None:
     ref: dict = {"pitzDaily": {}, "cavity": {}, "source": "results/studies (converged runs)"}
     for study in ("velocity", "relaxation", "models", "mesh"):
@@ -51,6 +92,8 @@ def main() -> None:
             key = f"U{p['inlet_velocity']:g}_{p['turbulence_model']}_cells{r['cells']}"
             ref["pitzDaily"][key] = {"x_r_over_h": r["reattachment_over_h"],
                                      "cp": r["pressure_rise_coefficient"], "case": r["case"]}
+    for U in (5, 15):
+        ref["pitzDaily"][f"U{U}_kEpsilon_cells12225_tutorial_inlet"] = pitz_tutorial_inlet(U)
     cav = {r["parameters"]["mesh_cells"]: r for r in json.loads((STUDIES / "cavity.json").read_text())}
     fine = cavity_reference(cav[max(cav)]["case"])
     coarse = cavity_reference(cav[min(cav)]["case"])
@@ -63,6 +106,17 @@ def main() -> None:
     oa.generate_mesh(tut)
     oa.run_solver(tut)
     ref["cavity"]["Re10"] = {**cavity_reference(tut), "tolerance": 0.05}
+    db = json.loads((STUDIES / "dambreak.json").read_text())
+    db = db[0] if isinstance(db, list) else db
+    path = case_mod.case_dir(db["case"])
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="ref_", dir="/private/tmp") as tmp:
+        m = dambreak_metrics(path, case_settings(path, "damBreak"), Path(tmp))
+    ref["damBreak"] = {"tutorial": {
+        "case": db["case"], "end_time": 1.0, "water_initial_m3": m["water_initial_m3"],
+        "water_final_m3": m["water_final_m3"], "max_courant": db.get("max_courant"),
+        "water_left_domain_m3": db.get("water_left_domain_m3"),
+        "note": "tutorial settings (maxCo 1); the volumes are alpha.water times the cell volumes"}}
     out = ROOT / "benchmark" / "references.json"
     out.write_text(json.dumps(ref, indent=1))
     print(json.dumps(ref, indent=1))

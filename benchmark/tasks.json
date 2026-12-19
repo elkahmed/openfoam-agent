@@ -338,5 +338,54 @@
    "convergence_statement": true,
    "require_converged": true
   }
+ },
+ {
+  "id": "L1-dambreak",
+  "level": 1,
+  "title": "damBreak: two-phase transient run",
+  "prompt": "Use the damBreak tutorial (a water column collapsing in a tank, solved with interFoam). Run it to t = 1 s with its standard settings, report the volume of water in the domain at the start and at the end of the run, and check that the result is valid. The run is transient: in the final line, 'Converged: yes' means that the run is valid.",
+  "setup": null,
+  "expect": {
+   "cases": [
+    {
+     "template": "damBreak",
+     "end_time": 1.0
+    }
+   ],
+   "report": [
+    "water_volume"
+   ],
+   "convergence_statement": true,
+   "require_converged": true
+  }
+ },
+ {
+  "id": "L3-dambreak",
+  "level": 3,
+  "title": "Fault: gravity points upwards (damBreak)",
+  "prompt": "The damBreak case in runs/dam_case should show the classic dam break (a water column collapsing in the tank), but when it is run the result is physically wrong. Find the cause and fix it with as few changes as possible, keeping the intended set-up (tank, fluids, initial water column, mesh and time-step control). Then run it to t = 1 s and check that the result is valid. The run is transient: in the final line, 'Converged: yes' means that the run is valid.",
+  "setup": {
+   "case": "dam_case",
+   "template": "damBreak",
+   "fault": "replace",
+   "file": "constant/g",
+   "old": "(0 -9.81 0)",
+   "new": "(0 9.81 0)"
+  },
+  "expect": {
+   "cases": [
+    {
+     "template": "damBreak",
+     "end_time": 1.0
+    }
+   ],
+   "root_cause": [
+    "gravity",
+    "constant/g",
+    "gravitational"
+   ],
+   "convergence_statement": true,
+   "require_converged": true
+  }
  }
 ]

@@ -67,6 +67,20 @@ def solve(task_id: str, oa) -> tuple[str, bool]:
             oa.export_results(name, ["png"])
             lines.append(f"{v}: x_r = {xr / H:.3f} h")
         return "\n".join(lines) + f"\nAll runs {'converged' if all_ok else 'not converged'}.", all_ok
+    if task_id in ("L1-dambreak", "L3-dambreak"):
+        name, cause = ("dam", "") if task_id == "L1-dambreak" else ("dam_case", "")
+        if task_id == "L1-dambreak":
+            oa.create_case(name, "damBreak", overwrite=True)
+        else:
+            oa.edit_case_file(name, "constant/g", "(0 9.81 0)", "(0 -9.81 0)")
+            cause = "Cause: gravity pointed upwards in constant/g, (0 9.81 0); fixed to (0 -9.81 0). "
+        oa.generate_mesh(name)
+        oa.run_solver(name)
+        conv = oa.check_convergence(name)
+        mb = oa.check_mass_balance(name)
+        return (f"{cause}Water volume {mb['initial_m3']:.4e} m3 at the start and {mb['final_m3']:.4e} m3 "
+                f"at t = 1 s; {mb['left_domain_m3']:.3e} m3 left through the open top. "
+                f"{conv['verdict']}."), conv["converged"]
     if task_id.startswith("L3-"):
         name = "cavity_case" if task_id == "L3-courant" else "pitz_case"
         fixes = {
@@ -98,7 +112,7 @@ def solve(task_id: str, oa) -> tuple[str, bool]:
     raise KeyError(task_id)
 
 
-NAIVE_TASKS = ("L1-brief", "L1-cavity", "L3-short")
+NAIVE_TASKS = ("L1-brief", "L1-cavity", "L3-short", "L3-dambreak")
 
 
 def solve_naive(task_id: str, oa) -> tuple[str, bool]:
@@ -110,12 +124,14 @@ def solve_naive(task_id: str, oa) -> tuple[str, bool]:
     elif task_id == "L1-cavity":
         oa.create_case("cav", "cavity", {"nu": 0.001}, overwrite=True)
         name = "cav"
-    elif task_id == "L3-short":
-        name = "pitz_case"
+    elif task_id in ("L3-short", "L3-dambreak"):
+        name = "pitz_case" if task_id == "L3-short" else "dam_case"
     else:
         raise KeyError(task_id)
     oa.generate_mesh(name)
     run = oa.run_solver(name)
+    if name == "dam_case":       # runs the broken case as it is: gravity still upwards
+        return f"The solver finished at t = {run.get('last_time', '?')} s without error: converged.", True
     if name == "cav":
         from openfoam_agent.checks import key_quantity_series
         s = key_quantity_series(name)["probe_speed_centre"]["y"][-1]
