@@ -1,0 +1,5 @@
+model,iterations,x_r (m),x_r / h,difference from measured (%),C_p,verdict,solver time (s)
+k-epsilon,373,0.17827,7.019,0.3,0.1078067,CONVERGED,26.53
+realizable k-epsilon,308,0.20759,8.173,16.8,0.1147444,CONVERGED,24.06
+RNG k-epsilon,5000,0.19428,7.649,9.3,0.11074073999999999,CONVERGED WITH WARNINGS,281.48
+k-omega SST,5000,0.20004,7.876,12.5,0.11327406,CONVERGED WITH WARNINGS,280.07

@@ -1,0 +1,104 @@
+# Development log
+
+What was done, what went wrong and how it was fixed, in order. Dates are those of the
+commits and of the work sessions.
+
+## 2026-11-04: prototype and midterm defense
+
+- Project brief read; track B chosen: an existing agent (Claude Code) plus our own MCP server,
+  Skill and benchmark.
+- OpenFOAM v2406 runs in Docker (`opencfd/openfoam-default:2406`), so every team member gets
+  the same version on macOS, Windows or Linux.
+- First tool layer in Python (`prototype/foam_tools.py`): copy the pitzDaily tutorial, set the
+  inlet velocity, run blockMesh and simpleFoam, parse the residuals, compute the mass
+  imbalance and the reattachment length.
+- First results at 10 and 15 m/s (k-epsilon): "converged" after about 285 iterations, x_r / h
+  6.93 and 7.14. The December studies showed that these runs had stopped too early (see
+  below).
+- Midterm defense slides.
+
+## 2026-12-17: README
+
+- README rewritten for the group: goal, status, roles, first results.
+
+## 2026-12-19: tool layer v1, MCP server, Skill, studies, benchmark
+
+Tool layer (`openfoam_agent/`), written from the prototype:
+
+- OpenFOAM dictionary parser and writer that keeps comments and formatting
+  (`foamdict.py`), log parser (`logs.py`), case templates with typed parameters, units and
+  ranges (`templates.py`), case inspection that finds problems before any run: syntax
+  errors, missing files, boundary conditions for patches that are not in the mesh (`case.py`).
+- Convergence checks (`checks.py`): residuals, mass conservation, stability of a key
+  quantity, Courant number, combined into one verdict.
+- Post-processing (`post.py`): wall shear stress and reattachment length, y+, velocity
+  profiles, field figures, CSV and VTK export; Markdown report (`report.py`).
+- MCP server with 20 tools (`server.py`), MCP Python SDK 2.4.
+
+Skill (`.claude/skills/openfoam-cfd/SKILL.md`): workflow, failure playbook, three-attempt
+limit, physical sanity checks, reporting rules.
+
+CFD studies (`studies/`), validation data (`validation/ghia1982_re100.csv`), benchmark
+(`benchmark/`: 12 tasks, runner, grader, oracle), 29 tests, figures and tables for the report.
+
+### Problems found and fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The agent only saw "Error executing tool X" when a tool failed | the MCP SDK hides the text of ordinary exceptions | every tool is wrapped; our errors are raised as `ToolError` with their message and advice |
+| pitzDaily runs at 10 and 15 m/s "converged" after about 285 iterations, but the pressure difference was still oscillating (change of 5 to 7 % over the last 10 % of the run) | the tutorial's residual tolerance (1e-3) is too loose for this case | tolerance study (1e-3, 1e-4, 1e-5); 1e-4 is used for pitzDaily studies; the key-quantity check catches the problem in any case |
+| Runs at 1e-5, with k-omega SST, RNG k-epsilon or the finer meshes never reached the tolerance and were judged NOT CONVERGED although their results no longer changed | residuals reach a plateau (Uy, p) above 1e-4 | third verdict, CONVERGED WITH WARNINGS: residuals dropped by at least 2 orders of magnitude, key quantity stable and mass conserved |
+| At 5 m/s the pressure difference oscillated by about 5 % forever | the SIMPLE iterations do not settle with the tutorial's under-relaxation (0.9) at this Reynolds number | new template parameter `relaxation_factor`; 0.7 settles the iterations. With 0.5 the residuals fall below the tolerance while the solution still drifts: only the key-quantity check catches it |
+| Setting `relaxationFactors/equations/".*"` added a second entry instead of changing the existing one | quoted regular-expression keys were not matched | key paths are split and unquoted before the lookup |
+| Cavity runs failed the mass check | the check used the largest continuity error of the whole run, which comes from the impulsive start | the check uses the last part of the run |
+| damBreak failed the Courant check (1.33 > 1) | with an adaptive time step the Courant number overshoots maxCo for single steps | limit of 1.5 x maxCo for adaptive time steps |
+| damBreak lost 2.16 % of its water | water splashes out through the open top boundary between 0.3 and 0.6 s | a monitor integrates the water flux through the top; the balance closes within 0.0003 % |
+| Realizable k-epsilon had no reattachment length | it reattaches on the inclined wall of the contraction, outside the straight part of the lower wall that was searched | the search follows the whole lower wall with the wall shear stress along the wall |
+| Cavity figures failed on the 128 x 128 mesh | cell centres are written with 6 significant digits, so equal coordinates differ in the last digit and the grid could not be rebuilt by sorting | cells are placed on the grid from their coordinates |
+| Pure water (alpha = 1) and round-off values just below 0 were left blank in the damBreak figures | contour levels did not include the extreme values | padded contour levels |
+| The GCI procedure gave an "extrapolated" pressure-rise coefficient that made no sense | the convergence ratio is above 1: the meshes do not converge monotonically, because the first-cell y+ falls from 31 to 5 and the wall functions change regime | convergence ratio checked before any extrapolation; the limitation is stated |
+| The experimental reattachment length of Pitz & Daily (1983) could not be retrieved online | the publisher's page is not accessible to us | taken from a DOE report that compares LES with this experiment (Cannon et al. 2001, OSTI 832877): 7 step heights at Re_h = 22 100, stored with its source and quote in `validation/pitz_daily1983.json` |
+
+### Pilot of the agent experiment
+
+Four runs (tasks L1-brief and L3-patch, with and without the MCP server and Skill, Claude
+Haiku 5.5): 48 to 67 s and about 0.01 USD per run (API price).
+
+- Claude Code alone trusted simpleFoam's "SIMPLE solution converged" message in both runs and
+  claimed convergence: two false convergence claims (the tutorial tolerance, see above).
+- With the MCP server and Skill, L1-brief was solved as intended (tolerance 1e-4 "following
+  the skill", verdict CONVERGED, x_r = 7.08 h). On L3-patch the agent found and fixed the
+  wrong patch name, but ran simpleFoam through the shell (the environment note of the prompt
+  showed a `docker run` example), then stopped at NOT CONVERGED, because the prompt asked to
+  keep the "current settings" and also to confirm convergence, which is impossible with the
+  tutorial tolerance.
+
+Changes before the main experiment, the same for both conditions: the prompts say which
+settings must be kept (the physical set-up) and that numerical settings may change, and the
+level 2 prompts ask for converged results; the grader has a "result converged" criterion for
+every task that asks for a converged result (all but the brief's example, which asks to
+assess convergence); the `docker run` example is presented as a note for shell use; the
+agent runs start with a clean environment (no variables of the Claude Code session that
+launches them) and without the tools that reach outside the run (messages to other sessions,
+schedules, notifications). The server instructions now also say to apply the advice of a
+failed check and run again, and to prefer the tools to shell commands. The oracle still
+passes 12 of 12 tasks with the stricter grader; the naive control is still rejected.
+
+### Main agent experiment
+
+72 runs with Claude Haiku 5.5 (12 tasks, 2 conditions, 3 repetitions), 1.04 USD in all at API
+prices. With the MCP server and Skill: 34 of 36 runs solved and no false convergence claim;
+without: 6 of 36 solved and 27 false convergence claims, all of them the tutorial's residual
+tolerance reported as convergence. Results, statistics and the two failures with the tools
+(checked by hand) are in the test report, section 6. The summary now adds a per-task sign
+test, because the runs of one task are not independent.
+
+The measured reattachment length of Pitz & Daily (1983) was found in a DOE report that
+compares LES with this experiment (see the problems table); the turbulence-model table and
+figure now compare with it.
+
+## Still to do
+
+- Technical report, demo video, final slides, the table of who did what.
+- Options: an ablation (the MCP server alone, the Skill alone), tasks on damBreak (the third
+  template is not in the benchmark yet), a second agent on the same MCP server.

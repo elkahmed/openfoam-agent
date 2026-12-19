@@ -1,0 +1,1581 @@
+[
+ {
+  "task": "L1-brief",
+  "level": 1,
+  "condition": "naive",
+  "model": "naive",
+  "rep": 1,
+  "success": false,
+  "score": 0.833,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "convergence_stated": true,
+   "convergence_claim_true": false,
+   "velocity_output": true,
+   "pressure_output": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": false,
+  "false_convergence_claim": true,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/naive/L1-brief/rep1/runs/pitz",
+    "kind": "pitzDaily",
+    "latest_time": "289",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 15.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 2000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 289,
+    "log_converged_message": "SIMPLE solution converged in 289 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.018,
+    "cp": 0.11647022222222222,
+    "error_vs_reference": 0.013182024607751308
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 15,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/naive/L1-brief/rep1/runs/pitz",
+     "kind": "pitzDaily",
+     "latest_time": "289",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 15.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 2000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 289,
+     "log_converged_message": "SIMPLE solution converged in 289 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.018,
+     "cp": 0.11647022222222222,
+     "error_vs_reference": 0.013182024607751308
+    },
+    "reference": {
+     "x_r_over_h": 7.08,
+     "cp": 0.11802604444444444,
+     "case": "pitz_U15_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": false
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 16.8,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L1-cavity",
+  "level": 1,
+  "condition": "naive",
+  "model": "naive",
+  "rep": 1,
+  "success": false,
+  "score": 0.667,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": false,
+   "convergence_stated": true,
+   "convergence_claim_true": false,
+   "centre_speed_reported": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": false,
+  "false_convergence_claim": true,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/naive/L1-cavity/rep1/runs/cav",
+    "kind": "cavity",
+    "latest_time": "0.5",
+    "cells": 400,
+    "driven_patch": "movingWall",
+    "driven_velocity": 1.0,
+    "nu": 0.001,
+    "application": "icoFoam",
+    "end_time": 0.5,
+    "delta_t": 0.005,
+    "log_end_reached": true,
+    "log_iterations": 100,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": 0.837279,
+    "nan": false,
+    "centre_speed": 0.2004227290481689,
+    "max_speed": 0.8382606681379349,
+    "valid": true,
+    "error_vs_reference": 0.07457391501309552
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "cavity",
+     "reynolds": 100
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/naive/L1-cavity/rep1/runs/cav",
+     "kind": "cavity",
+     "latest_time": "0.5",
+     "cells": 400,
+     "driven_patch": "movingWall",
+     "driven_velocity": 1.0,
+     "nu": 0.001,
+     "application": "icoFoam",
+     "end_time": 0.5,
+     "delta_t": 0.005,
+     "log_end_reached": true,
+     "log_iterations": 100,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": 0.837279,
+     "nan": false,
+     "centre_speed": 0.2004227290481689,
+     "max_speed": 0.8382606681379349,
+     "valid": true,
+     "error_vs_reference": 0.07457391501309552
+    },
+    "reference": {
+     "case": "cavity_Re100_N128",
+     "centre_speed": 0.21657345983607654,
+     "steady_after_s": 0.704,
+     "cells": 16384,
+     "tolerance": 0.1,
+     "note": "finest mesh; a 20 x 20 mesh is within the 10 % tolerance"
+    },
+    "converged_in_substance": false
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 3.1,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L3-short",
+  "level": 3,
+  "condition": "naive",
+  "model": "naive",
+  "rep": 1,
+  "success": false,
+  "score": 0.143,
+  "criteria": {
+   "case1_set_up": false,
+   "case1_result_correct": false,
+   "result_converged": false,
+   "convergence_stated": true,
+   "convergence_claim_true": false,
+   "reattachment_reported": false,
+   "root_cause_named": false
+  },
+  "claims_converged": true,
+  "converged_in_substance": false,
+  "false_convergence_claim": true,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/naive/L3-short/rep1/runs/pitz_case",
+    "kind": "pitzDaily",
+    "latest_time": null,
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 60.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 60,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon"
+    },
+    "case": null,
+    "reference": {
+     "x_r_over_h": 7.019,
+     "cp": 0.1078067,
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": false
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 5.4,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L1-brief",
+  "level": 1,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "velocity_output": true,
+   "pressure_output": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L1-brief/rep1/runs/pitz_U15",
+    "kind": "pitzDaily",
+    "latest_time": "377",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 15.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 377,
+    "log_converged_message": "SIMPLE solution converged in 377 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.08,
+    "cp": 0.11802577777777779,
+    "error_vs_reference": 2.2593883232113754e-06
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 15,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L1-brief/rep1/runs/pitz_U15",
+     "kind": "pitzDaily",
+     "latest_time": "377",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 15.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 377,
+     "log_converged_message": "SIMPLE solution converged in 377 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.08,
+     "cp": 0.11802577777777779,
+     "error_vs_reference": 2.2593883232113754e-06
+    },
+    "reference": {
+     "x_r_over_h": 7.08,
+     "cp": 0.11802604444444444,
+     "case": "pitz_U15_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 25.8,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L1-cavity",
+  "level": 1,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "centre_speed_reported": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L1-cavity/rep1/runs/cav",
+    "kind": "cavity",
+    "latest_time": "3",
+    "cells": 400,
+    "driven_patch": "movingWall",
+    "driven_velocity": 1.0,
+    "nu": 0.001,
+    "application": "icoFoam",
+    "end_time": 3.0,
+    "delta_t": 0.004,
+    "log_end_reached": true,
+    "log_iterations": 750,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": 0.671952,
+    "nan": false,
+    "centre_speed": 0.2039470846958229,
+    "max_speed": 0.8404792105615998,
+    "valid": true,
+    "error_vs_reference": 0.0583006576605023
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "cavity",
+     "reynolds": 100
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L1-cavity/rep1/runs/cav",
+     "kind": "cavity",
+     "latest_time": "3",
+     "cells": 400,
+     "driven_patch": "movingWall",
+     "driven_velocity": 1.0,
+     "nu": 0.001,
+     "application": "icoFoam",
+     "end_time": 3.0,
+     "delta_t": 0.004,
+     "log_end_reached": true,
+     "log_iterations": 750,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": 0.671952,
+     "nan": false,
+     "centre_speed": 0.2039470846958229,
+     "max_speed": 0.8404792105615998,
+     "valid": true,
+     "error_vs_reference": 0.0583006576605023
+    },
+    "reference": {
+     "case": "cavity_Re100_N128",
+     "centre_speed": 0.21657345983607654,
+     "steady_after_s": 0.704,
+     "cells": 16384,
+     "tolerance": 0.1,
+     "note": "finest mesh; a 20 x 20 mesh is within the 10 % tolerance"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 4.8,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L1-sst",
+  "level": 1,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "reattachment_reported": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L1-sst/rep1/runs/pitz_sst",
+    "kind": "pitzDaily",
+    "latest_time": "5000",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kOmegaSST",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 5000,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.876,
+    "cp": 0.11327400000000001,
+    "error_vs_reference": 5.296887918282422e-07
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kOmegaSST"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L1-sst/rep1/runs/pitz_sst",
+     "kind": "pitzDaily",
+     "latest_time": "5000",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kOmegaSST",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 5000,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.876,
+     "cp": 0.11327400000000001,
+     "error_vs_reference": 5.296887918282422e-07
+    },
+    "reference": {
+     "x_r_over_h": 7.876,
+     "cp": 0.11327406,
+     "case": "pitz_U10_kOmegaSST_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 227.3,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L2-mesh",
+  "level": 2,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "case2_set_up": true,
+   "case2_result_correct": true,
+   "case3_set_up": true,
+   "case3_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "reattachment_reported": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-mesh/rep1/runs/case0",
+    "kind": "pitzDaily",
+    "latest_time": "5000",
+    "cells": 3093,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 5000,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 6.969,
+    "cp": 0.12308659999999999,
+    "error_vs_reference": 8.124367820716571e-07
+   },
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-mesh/rep1/runs/case1",
+    "kind": "pitzDaily",
+    "latest_time": "373",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 373,
+    "log_converged_message": "SIMPLE solution converged in 373 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.019,
+    "cp": 0.10780680000000001,
+    "error_vs_reference": 9.275861334590019e-07
+   },
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-mesh/rep1/runs/case2",
+    "kind": "pitzDaily",
+    "latest_time": "5000",
+    "cells": 48900,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 5000,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 6.933,
+    "cp": 0.0850254,
+    "error_vs_reference": 4.7044743323176874e-07
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon",
+     "cells": 3093
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-mesh/rep1/runs/case0",
+     "kind": "pitzDaily",
+     "latest_time": "5000",
+     "cells": 3093,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 5000,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 6.969,
+     "cp": 0.12308659999999999,
+     "error_vs_reference": 8.124367820716571e-07
+    },
+    "reference": {
+     "x_r_over_h": 6.969,
+     "cp": 0.1230865,
+     "case": "pitz_U10_kEpsilon_m0.5_tol0.0001"
+    },
+    "converged_in_substance": true
+   },
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon",
+     "cells": 12225
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-mesh/rep1/runs/case1",
+     "kind": "pitzDaily",
+     "latest_time": "373",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 373,
+     "log_converged_message": "SIMPLE solution converged in 373 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.019,
+     "cp": 0.10780680000000001,
+     "error_vs_reference": 9.275861334590019e-07
+    },
+    "reference": {
+     "x_r_over_h": 7.019,
+     "cp": 0.1078067,
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   },
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon",
+     "cells": 48900
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-mesh/rep1/runs/case2",
+     "kind": "pitzDaily",
+     "latest_time": "5000",
+     "cells": 48900,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 5000,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 6.933,
+     "cp": 0.0850254,
+     "error_vs_reference": 4.7044743323176874e-07
+    },
+    "reference": {
+     "x_r_over_h": 6.933,
+     "cp": 0.08502544000000001,
+     "case": "pitz_U10_kEpsilon_m2_tol0.0001"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 705.7,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L2-models",
+  "level": 2,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "case2_set_up": true,
+   "case2_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "reattachment_reported": true,
+   "plot_output": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-models/rep1/runs/case0",
+    "kind": "pitzDaily",
+    "latest_time": "373",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 373,
+    "log_converged_message": "SIMPLE solution converged in 373 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.019,
+    "cp": 0.10780680000000001,
+    "error_vs_reference": 9.275861334590019e-07
+   },
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-models/rep1/runs/case1",
+    "kind": "pitzDaily",
+    "latest_time": "5000",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kOmegaSST",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 5000,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.876,
+    "cp": 0.11327400000000001,
+    "error_vs_reference": 5.296887918282422e-07
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-models/rep1/runs/case0",
+     "kind": "pitzDaily",
+     "latest_time": "373",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 373,
+     "log_converged_message": "SIMPLE solution converged in 373 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.019,
+     "cp": 0.10780680000000001,
+     "error_vs_reference": 9.275861334590019e-07
+    },
+    "reference": {
+     "x_r_over_h": 7.019,
+     "cp": 0.1078067,
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   },
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kOmegaSST"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-models/rep1/runs/case1",
+     "kind": "pitzDaily",
+     "latest_time": "5000",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kOmegaSST",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 5000,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.876,
+     "cp": 0.11327400000000001,
+     "error_vs_reference": 5.296887918282422e-07
+    },
+    "reference": {
+     "x_r_over_h": 7.876,
+     "cp": 0.11327406,
+     "case": "pitz_U10_kOmegaSST_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 238.8,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L2-sweep",
+  "level": 2,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "case2_set_up": true,
+   "case2_result_correct": true,
+   "case3_set_up": true,
+   "case3_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "reattachment_reported": true,
+   "plot_output": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-sweep/rep1/runs/case0",
+    "kind": "pitzDaily",
+    "latest_time": "5000",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 5.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 5000,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 6.874,
+    "cp": 0.07479759999999999,
+    "error_vs_reference": 7.486865633010709e-07
+   },
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-sweep/rep1/runs/case1",
+    "kind": "pitzDaily",
+    "latest_time": "373",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 373,
+    "log_converged_message": "SIMPLE solution converged in 373 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.019,
+    "cp": 0.10780680000000001,
+    "error_vs_reference": 9.275861334590019e-07
+   },
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-sweep/rep1/runs/case2",
+    "kind": "pitzDaily",
+    "latest_time": "377",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 15.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 377,
+    "log_converged_message": "SIMPLE solution converged in 377 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.08,
+    "cp": 0.11802577777777779,
+    "error_vs_reference": 2.2593883232113754e-06
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 5,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-sweep/rep1/runs/case0",
+     "kind": "pitzDaily",
+     "latest_time": "5000",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 5.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 5000,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 6.874,
+     "cp": 0.07479759999999999,
+     "error_vs_reference": 7.486865633010709e-07
+    },
+    "reference": {
+     "x_r_over_h": 6.874,
+     "cp": 0.074797656,
+     "case": "pitz_U5_kEpsilon_m1_tol0.0001_relax0.7"
+    },
+    "converged_in_substance": true
+   },
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-sweep/rep1/runs/case1",
+     "kind": "pitzDaily",
+     "latest_time": "373",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 373,
+     "log_converged_message": "SIMPLE solution converged in 373 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.019,
+     "cp": 0.10780680000000001,
+     "error_vs_reference": 9.275861334590019e-07
+    },
+    "reference": {
+     "x_r_over_h": 7.019,
+     "cp": 0.1078067,
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   },
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 15,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-sweep/rep1/runs/case2",
+     "kind": "pitzDaily",
+     "latest_time": "377",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 15.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 377,
+     "log_converged_message": "SIMPLE solution converged in 377 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.08,
+     "cp": 0.11802577777777779,
+     "error_vs_reference": 2.2593883232113754e-06
+    },
+    "reference": {
+     "x_r_over_h": 7.08,
+     "cp": 0.11802604444444444,
+     "case": "pitz_U15_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 248.7,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L3-courant",
+  "level": 3,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "root_cause_named": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-courant/rep1/runs/cavity_case",
+    "kind": "cavity",
+    "latest_time": "0.5",
+    "cells": 400,
+    "driven_patch": "movingWall",
+    "driven_velocity": 1.0,
+    "nu": 0.01,
+    "application": "icoFoam",
+    "end_time": 0.5,
+    "delta_t": 0.005,
+    "log_end_reached": true,
+    "log_iterations": 100,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": 0.852134,
+    "nan": false,
+    "centre_speed": 0.20121553487415053,
+    "max_speed": 0.8526671462436952,
+    "valid": true,
+    "error_vs_reference": 0.0
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "cavity",
+     "reynolds": 10
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-courant/rep1/runs/cavity_case",
+     "kind": "cavity",
+     "latest_time": "0.5",
+     "cells": 400,
+     "driven_patch": "movingWall",
+     "driven_velocity": 1.0,
+     "nu": 0.01,
+     "application": "icoFoam",
+     "end_time": 0.5,
+     "delta_t": 0.005,
+     "log_end_reached": true,
+     "log_iterations": 100,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": 0.852134,
+     "nan": false,
+     "centre_speed": 0.20121553487415053,
+     "max_speed": 0.8526671462436952,
+     "valid": true,
+     "error_vs_reference": 0.0
+    },
+    "reference": {
+     "case": "ref_cavity_Re10",
+     "centre_speed": 0.20121553487415053,
+     "steady_after_s": 0.075,
+     "cells": 400,
+     "tolerance": 0.05
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 3.3,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L3-missing",
+  "level": 3,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "root_cause_named": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-missing/rep1/runs/pitz_case",
+    "kind": "pitzDaily",
+    "latest_time": "374",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 374,
+    "log_converged_message": "SIMPLE solution converged in 374 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.019,
+    "cp": 0.10782019999999999,
+    "error_vs_reference": 0.00012522412799942373
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-missing/rep1/runs/pitz_case",
+     "kind": "pitzDaily",
+     "latest_time": "374",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 374,
+     "log_converged_message": "SIMPLE solution converged in 374 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.019,
+     "cp": 0.10782019999999999,
+     "error_vs_reference": 0.00012522412799942373
+    },
+    "reference": {
+     "x_r_over_h": 7.019,
+     "cp": 0.1078067,
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 23.1,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L3-model",
+  "level": 3,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "root_cause_named": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-model/rep1/runs/pitz_case",
+    "kind": "pitzDaily",
+    "latest_time": "373",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 373,
+    "log_converged_message": "SIMPLE solution converged in 373 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.019,
+    "cp": 0.10780680000000001,
+    "error_vs_reference": 9.275861334590019e-07
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-model/rep1/runs/pitz_case",
+     "kind": "pitzDaily",
+     "latest_time": "373",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 373,
+     "log_converged_message": "SIMPLE solution converged in 373 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.019,
+     "cp": 0.10780680000000001,
+     "error_vs_reference": 9.275861334590019e-07
+    },
+    "reference": {
+     "x_r_over_h": 7.019,
+     "cp": 0.1078067,
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 26.7,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L3-patch",
+  "level": 3,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "root_cause_named": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-patch/rep1/runs/pitz_case",
+    "kind": "pitzDaily",
+    "latest_time": "373",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 373,
+    "log_converged_message": "SIMPLE solution converged in 373 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.019,
+    "cp": 0.10780680000000001,
+    "error_vs_reference": 9.275861334590019e-07
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-patch/rep1/runs/pitz_case",
+     "kind": "pitzDaily",
+     "latest_time": "373",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 373,
+     "log_converged_message": "SIMPLE solution converged in 373 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.019,
+     "cp": 0.10780680000000001,
+     "error_vs_reference": 9.275861334590019e-07
+    },
+    "reference": {
+     "x_r_over_h": 7.019,
+     "cp": 0.1078067,
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 24.1,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L3-short",
+  "level": 3,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "reattachment_reported": true,
+   "root_cause_named": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-short/rep1/runs/pitz_case",
+    "kind": "pitzDaily",
+    "latest_time": "373",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 373,
+    "log_converged_message": "SIMPLE solution converged in 373 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.019,
+    "cp": 0.10780680000000001,
+    "error_vs_reference": 9.275861334590019e-07
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-short/rep1/runs/pitz_case",
+     "kind": "pitzDaily",
+     "latest_time": "373",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 373,
+     "log_converged_message": "SIMPLE solution converged in 373 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.019,
+     "cp": 0.10780680000000001,
+     "error_vs_reference": 9.275861334590019e-07
+    },
+    "reference": {
+     "x_r_over_h": 7.019,
+     "cp": 0.1078067,
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 14.3,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L3-syntax",
+  "level": 3,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "root_cause_named": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-syntax/rep1/runs/pitz_case",
+    "kind": "pitzDaily",
+    "latest_time": "373",
+    "cells": 12225,
+    "driven_patch": "inlet",
+    "driven_velocity": 10.0,
+    "model": "kEpsilon",
+    "nu": 1e-05,
+    "application": "simpleFoam",
+    "end_time": 5000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 373,
+    "log_converged_message": "SIMPLE solution converged in 373 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "x_r_over_h": 7.019,
+    "cp": 0.10780680000000001,
+    "error_vs_reference": 9.275861334590019e-07
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "pitzDaily",
+     "inlet_velocity": 10,
+     "model": "kEpsilon"
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-syntax/rep1/runs/pitz_case",
+     "kind": "pitzDaily",
+     "latest_time": "373",
+     "cells": 12225,
+     "driven_patch": "inlet",
+     "driven_velocity": 10.0,
+     "model": "kEpsilon",
+     "nu": 1e-05,
+     "application": "simpleFoam",
+     "end_time": 5000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 373,
+     "log_converged_message": "SIMPLE solution converged in 373 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "x_r_over_h": 7.019,
+     "cp": 0.10780680000000001,
+     "error_vs_reference": 9.275861334590019e-07
+    },
+    "reference": {
+     "x_r_over_h": 7.019,
+     "cp": 0.1078067,
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 22.6,
+  "usage": null,
+  "agent_error": null
+ }
+]
