@@ -1,0 +1,87 @@
+{
+ "pitzDaily": {
+  "U7.5_kEpsilon_cells12225": {
+   "x_r_over_h": 6.963,
+   "cp": 0.09626901333333333,
+   "case": "pitz_U7.5_kEpsilon_m1_tol0.0001"
+  },
+  "U10_kEpsilon_cells12225": {
+   "x_r_over_h": 7.019,
+   "cp": 0.1078067,
+   "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+  },
+  "U12.5_kEpsilon_cells12225": {
+   "x_r_over_h": 7.055,
+   "cp": 0.11418745599999999,
+   "case": "pitz_U12.5_kEpsilon_m1_tol0.0001"
+  },
+  "U15_kEpsilon_cells12225": {
+   "x_r_over_h": 7.08,
+   "cp": 0.11802604444444444,
+   "case": "pitz_U15_kEpsilon_m1_tol0.0001"
+  },
+  "U20_kEpsilon_cells12225": {
+   "x_r_over_h": 7.102,
+   "cp": 0.12290744999999999,
+   "case": "pitz_U20_kEpsilon_m1_tol0.0001"
+  },
+  "U5_kEpsilon_cells12225": {
+   "x_r_over_h": 6.874,
+   "cp": 0.074797656,
+   "case": "pitz_U5_kEpsilon_m1_tol0.0001_relax0.7"
+  },
+  "U10_realizableKE_cells12225": {
+   "x_r_over_h": 8.173,
+   "cp": 0.1147444,
+   "case": "pitz_U10_realizableKE_m1_tol0.0001"
+  },
+  "U10_RNGkEpsilon_cells12225": {
+   "x_r_over_h": 7.649,
+   "cp": 0.11074073999999999,
+   "case": "pitz_U10_RNGkEpsilon_m1_tol0.0001"
+  },
+  "U10_kOmegaSST_cells12225": {
+   "x_r_over_h": 7.876,
+   "cp": 0.11327406,
+   "case": "pitz_U10_kOmegaSST_m1_tol0.0001"
+  },
+  "U10_kEpsilon_cells3093": {
+   "x_r_over_h": 6.969,
+   "cp": 0.1230865,
+   "case": "pitz_U10_kEpsilon_m0.5_tol0.0001"
+  },
+  "U10_kEpsilon_cells6113": {
+   "x_r_over_h": 6.989,
+   "cp": 0.11569737999999999,
+   "case": "pitz_U10_kEpsilon_m0.71_tol0.0001"
+  },
+  "U10_kEpsilon_cells24170": {
+   "x_r_over_h": 6.993,
+   "cp": 0.09731503999999999,
+   "case": "pitz_U10_kEpsilon_m1.41_tol0.0001"
+  },
+  "U10_kEpsilon_cells48900": {
+   "x_r_over_h": 6.933,
+   "cp": 0.08502544000000001,
+   "case": "pitz_U10_kEpsilon_m2_tol0.0001"
+  }
+ },
+ "cavity": {
+  "Re100": {
+   "case": "cavity_Re100_N128",
+   "centre_speed": 0.21657345983607654,
+   "steady_after_s": 0.704,
+   "cells": 16384,
+   "tolerance": 0.1,
+   "note": "finest mesh; a 20 x 20 mesh is within the 10 % tolerance"
+  },
+  "Re10": {
+   "case": "ref_cavity_Re10",
+   "centre_speed": 0.20121553487415053,
+   "steady_after_s": 0.075,
+   "cells": 400,
+   "tolerance": 0.05
+  }
+ },
+ "source": "results/studies (converged runs)"
+}
