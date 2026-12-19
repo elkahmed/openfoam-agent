@@ -173,6 +173,16 @@ wall of the contraction (8.17 h), so its value depends on the geometry downstrea
 
 ![Wall shear stress](results/figures/turbulence_models_wall_shear.png)
 
+The experiment measured a reattachment length of 7 step heights for the non-reacting flow at
+13.3 m/s, Re_h = 22 100 (Pitz & Daily 1983, as reported by Cannon et al. 2001;
+[source and quote](validation/pitz_daily1983.json)). k-epsilon agrees with it (+0.3 %); RNG,
+SST and realizable k-epsilon predict a longer recirculation (+9 to +17 %). The value is quoted
+to the nearest step height, the tutorial is a 2D version of the rig with a uniform inlet, and
+the first cells lie below the y+ range of the wall functions, so the agreement of k-epsilon
+should not be over-read ([table](results/tables/turbulence_models.md)).
+
+![Reattachment length by turbulence model](results/figures/turbulence_models_reattachment.png)
+
 Mesh study at 10 m/s (3 093 to 48 900 cells): the reattachment length varies by only 1.2 %
 (6.93 to 7.02 h), but the pressure-rise coefficient falls from 0.123 to 0.085. The
 first-cell y+ on the lower wall falls from 31 to 5 at the same time: the wall functions change
@@ -296,8 +306,9 @@ prototype/          first tool layer (November 2026), kept for the record
 - 2D RANS with wall functions; on the default pitzDaily mesh the lower wall is at y+ 15 to 25,
   below the 30 to 300 range of the wall functions, which explains why the pressure rise is
   not mesh-independent.
-- The comparison with the experimental reattachment length of Pitz & Daily (1983) is still
-  to be added (value from the original paper).
+- The comparison with the experiment rests on one number, the reattachment length, quoted to
+  the nearest step height by a secondary source (Cannon et al. 2001): the original paper was
+  not accessible to us, so the velocity profiles were not compared.
 - Three templates, each a fixed geometry; new geometries (snappyHexMesh) and solvers
   (pimpleFoam, heat transfer with buoyantSimpleFoam) are the natural extensions.
 - The Skill was written with what the studies taught us on the same cases as the benchmark,
@@ -319,7 +330,11 @@ The development log is in [docs/devlog.md](docs/devlog.md).
 ## References
 
 - Pitz, R. W. & Daily, J. W. (1983). Combustion in a turbulent mixing layer formed at a
-  rearward-facing step. AIAA Journal 21(11), 1565-1570.
+  rearward-facing step. AIAA Journal 21(11), 1565-1570. https://doi.org/10.2514/3.8290
+- Cannon, S. M., Adumitroaie, V., McDaniel, K. S. & Smith, C. E. (2001). LES software for the
+  design of low emission combustion systems for Vision 21 plants: first year program review.
+  Vision 21 Program Review Meeting, Morgantown, WV. OSTI 832877,
+  https://www.osti.gov/biblio/832877
 - Ghia, U., Ghia, K. N. & Shin, C. T. (1982). High-Re solutions for incompressible flow using
   the Navier-Stokes equations and a multigrid method. J. Comput. Phys. 48(3), 387-411.
 - Celik, I. B. et al. (2008). Procedure for estimation and reporting of uncertainty due to

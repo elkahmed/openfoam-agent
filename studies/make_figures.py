@@ -40,6 +40,12 @@ def load(study: str) -> list[dict]:
     return json.loads(p.read_text()) if p.exists() else []
 
 
+def pitz_daily_experiment() -> dict | None:
+    """Measured reattachment length of the non-reacting Pitz & Daily (1983) flow, with its source."""
+    p = ROOT / "validation" / "pitz_daily1983.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
 def read_csv(path: Path) -> dict[str, np.ndarray]:
     with open(path) as f:
         rows = list(csv.reader(f))
@@ -356,13 +362,34 @@ def turbulence_models() -> None:
     recs = load("models")
     if not recs:
         return
+    exp = pitz_daily_experiment()
+    xr_exp = exp["x_r_over_h"] if exp else None
+
+    def vs_exp(r):
+        x = r.get("reattachment_over_h")
+        return None if x is None or xr_exp is None else round(100 * (x / xr_exp - 1), 1)
     rows = [[MODEL_LABEL.get(r["parameters"]["turbulence_model"], r["parameters"]["turbulence_model"]),
-             r.get("time_steps"), r.get("reattachment_x_m"), r.get("reattachment_over_h"),
+             r.get("time_steps"), r.get("reattachment_x_m"), r.get("reattachment_over_h"), vs_exp(r),
              r.get("pressure_rise_coefficient"), r.get("verdict", r.get("error", "")).split(":")[0],
              r.get("execution_time_s")] for r in recs]
+    notes = None
+    if exp:
+        c = exp["conditions"]
+        re_exp = f"{c['Re_h']:,}".replace(",", " ")
+        notes = (f"Measured: x_r = {xr_exp:g} h for the non-reacting flow at U = {c['inlet_velocity_m_s']:g} m/s, "
+                 f"Re_h = {re_exp} (Pitz & Daily 1983, as reported by Cannon et al. 2001); a positive "
+                 f"difference means a longer recirculation than measured. The value is quoted to the "
+                 f"nearest step height, so differences below about {50 / xr_exp:.0f} % are within its "
+                 f"precision.")
+        sweep = {r["parameters"]["inlet_velocity"]: r.get("reattachment_over_h") for r in load("velocity")}
+        if sweep.get(7.5) and sweep.get(10):
+            notes += (f" These runs are at Re_h = 25 400; the velocity sweep gives x_r / h = "
+                      f"{sweep[7.5]:.2f} at Re_h = 19 050 and {sweep[10]:.2f} at 25 400, so the "
+                      f"difference in Reynolds number does not matter at this precision.")
     write_table("turbulence_models",
-                ["model", "iterations", "x_r (m)", "x_r / h", "C_p", "verdict", "solver time (s)"],
-                rows, "Turbulence models, pitzDaily at U = 10 m/s (Re_h = 25 400, 12 225 cells)")
+                ["model", "iterations", "x_r (m)", "x_r / h", "difference from measured (%)", "C_p", "verdict",
+                 "solver time (s)"],
+                rows, "Turbulence models, pitzDaily at U = 10 m/s (Re_h = 25 400, 12 225 cells)", notes)
     ok = [r for r in recs if r.get("reattachment_over_h") is not None]
     # wall shear stress along the lower wall
     fig, ax = plt.subplots(figsize=(7.2, 3.0))
@@ -400,7 +427,7 @@ def turbulence_models() -> None:
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     pl.save(fig, FIG / "turbulence_models_profiles")
     # reattachment length per model
-    fig, ax = plt.subplots(figsize=(5.4, 2.1))
+    fig, ax = plt.subplots(figsize=(5.4, 2.4))
     names = [MODEL_LABEL[r["parameters"]["turbulence_model"]] for r in ok]
     vals = [r["reattachment_over_h"] for r in ok]
     ypos = np.arange(len(ok))[::-1]
@@ -413,6 +440,13 @@ def turbulence_models() -> None:
     ax.set_xlabel("Reattachment length x$_r$ / h")
     ax.set_xlim(0, max(vals) * 1.45)
     ax.grid(axis="y", visible=False)
+    if xr_exp is not None:
+        # label to the left of the line, in the space kept free above the bars
+        ax.set_ylim(-0.5, len(ok) - 0.5 + 0.8)
+        ax.axvline(xr_exp, color=pl.INK2, lw=1.1, ls=(0, (6, 4)), zorder=2.5)
+        ax.annotate(f"measured: {xr_exp:g} h (Pitz & Daily 1983)", (xr_exp, ax.get_ylim()[1]),
+                    xytext=(-4, -2), textcoords="offset points", ha="right", va="top",
+                    color=pl.INK2, fontsize=8)
     ax.set_title("Reattachment length by turbulence model (U = 10 m/s)", loc="left")
     fig.tight_layout()
     pl.save(fig, FIG / "turbulence_models_reattachment")
