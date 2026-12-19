@@ -1,38 +1,369 @@
-# OpenFOAM Agent – LLM agent for automated CFD simulation
+# OpenFOAM Agent: an LLM agent that runs and checks OpenFOAM simulations
 
-SJTU-SPEIT ICE7902P (Advanced ICT Project 2), Project 8, supervised by Prof. Helin Gong.
+SJTU-SPEIT ICE7902P (Advanced ICT Project 2), Project 8 "LLM Agent-Based System for Automated
+CFD Simulation with OpenFOAM", supervised by Prof. Helin Gong.
 
 Team: Ahmed EL KHOULY, Alexandre Fakhfakh, Johan Coulon, Yanis Rabia.
 
-## Goal
+From one request in natural language, for example
 
-From a request in natural language (for example "run pitzDaily at 15 m/s and check convergence"),
-a general-purpose LLM agent (Claude Code, Codex, ...) prepares, runs and checks an OpenFOAM
-simulation, then writes a short report. We develop:
+> Use the pitzDaily case. Set the inlet velocity to 15 m/s. Run a steady-state simulation.
+> Output velocity and pressure fields, and assess convergence.
 
-- an **MCP server** that gives the agent OpenFOAM tools (inspect case, set boundary conditions,
-  mesh, solve, analyse residuals, check mass balance, export results);
-- a **Skill** (`SKILL.md`) describing the CFD workflow and the automatic checks;
-- a **benchmark** with three levels (valid case, parameter study, broken cases to diagnose).
+a general-purpose agent (Claude Code) prepares the case, meshes it, runs OpenFOAM, checks
+that the result is really converged, recovers from errors and writes a report. We follow
+track B of the brief: an existing agent, plus what we built for it:
 
-## Status
+- an **MCP server** (`openfoam_agent/`) with 20 OpenFOAM tools that run OpenFOAM v2406 in
+  Docker and return structured results, including the convergence checks;
+- a **Skill** (`.claude/skills/openfoam-cfd/SKILL.md`): the CFD workflow, a failure playbook
+  and the reporting rules;
+- **CFD studies and validation** (`studies/`, `validation/`): what a converged result is on
+  these cases, checked against reference data;
+- a **benchmark** (`benchmark/`): 12 tasks on the brief's three levels, an automatic grader
+  and a scripted "oracle" solution that validates the tasks and the grader.
 
-- Done: Python tool layer running OpenFOAM v2406 in Docker, tested on pitzDaily (results below).
-- In progress: MCP server exposing these tools to the agent, then the Skill and the benchmark.
+With the MCP server and Skill, Claude Code (Haiku 5.5) fully solves 34 of 36 benchmark runs
+against 6 of 36 without them, and never claims a convergence that is not there (27 of 36
+runs without them; [results](#results-claude-haiku-55-72-runs)).
 
-My part: Docker setup, the Python tools in `prototype/`, and the MCP server.
+![Architecture](results/figures/architecture.png)
 
-## Repository
+## Contents
 
-- `OpenFOAM_Agent_English.pdf`: project brief.
-- `prototype/`: first tool layer in Python (no LLM yet) and first results on pitzDaily.
-  See [prototype/README.md](prototype/README.md).
+- [Quick start](#quick-start)
+- [The MCP server](#the-mcp-server)
+- [When is a result converged?](#when-is-a-result-converged)
+- [The Skill](#the-skill)
+- [CFD studies and validation](#cfd-studies-and-validation)
+- [Benchmark](#benchmark)
+- [Tests](#tests)
+- [Repository layout](#repository-layout)
+- [Reproducibility](#reproducibility)
+- [Limitations and next steps](#limitations-and-next-steps)
+- [Team](#team)
+- [References](#references)
 
-## First results (OpenFOAM v2406, pitzDaily, k-epsilon)
+## Quick start
 
-| Inlet | Converged in | Mass imbalance | Reattachment x_r / h |
-|-------|--------------|----------------|----------------------|
-| 10 m/s | 281 iterations | 0.0012 % | 6.93 |
-| 15 m/s | 288 iterations | 0.0013 % | 7.14 |
+Requirements: Docker (Docker Desktop on macOS), Python 3.11+, and
+[Claude Code](https://claude.com/claude-code) for the agent itself.
 
-![Velocity field](prototype/runs/figures/field.png)
+```bash
+make setup        # .venv with the package and its pinned dependencies
+make image        # docker pull opencfd/openfoam-default:2406 (about 1 GB)
+make test         # 39 tests; the Docker ones are skipped when Docker is not running
+claude            # in this folder: approve the "openfoam" MCP server once (.mcp.json)
+```
+
+Then ask Claude Code, in this folder, for a simulation, e.g. the request at the top of this
+page. Cases are written to `runs/<case>/`; each case gets `results/` (figures, CSV) and a
+`results/report.md`.
+
+The tools can also be used without an agent, from Python:
+
+```python
+import openfoam_agent as oa
+oa.create_case("pitz_U15", "pitzDaily", {"inlet_velocity": 15, "residual_tolerance": 1e-4})
+oa.generate_mesh("pitz_U15")
+oa.run_solver("pitz_U15")
+print(oa.check_convergence("pitz_U15")["verdict"])     # CONVERGED: all checks passed
+print(oa.compute_reattachment("pitz_U15"))             # x_r = 0.180 m = 7.08 h
+oa.export_results("pitz_U15", ["png", "csv"])
+oa.write_report("pitz_U15", request="...", conclusions="...")
+```
+
+## The MCP server
+
+`python -m openfoam_agent.server` serves the tools over stdio (MCP Python SDK 2.4). Every tool
+returns JSON; errors come back as readable messages with advice (a wrong patch name, a
+missing file, a syntax error with its line), so the agent can fix them.
+
+| Brief's tool | Our tools |
+|---|---|
+| inspect_case | `list_templates`, `list_cases`, `inspect_case` (finds problems before any run: syntax errors, missing files, patch-name mismatches), `read_case_file` |
+| modify_case | `create_case`, `configure_case` (template parameters with units and ranges), `set_boundary_condition`, `set_parameter`, `edit_case_file`, `restore_from_template` |
+| generate_mesh | `generate_mesh` (blockMesh, setFields for damBreak, then checkMesh) |
+| run_solver | `run_solver` (the controlDict application, in Docker, with a log) |
+| analyze_log | `analyze_residual`, `check_mass_balance`, `check_key_quantities`, `check_convergence` |
+| postprocess | `compute_reattachment`, `export_results` (PNG, CSV, VTK), `write_report`, `get_run_history` |
+
+Full list with arguments: [results/tables/mcp_tools.md](results/tables/mcp_tools.md).
+
+Three case templates, all copied from the OpenFOAM v2406 tutorials:
+
+| Template | Solver | Physics | Parameters |
+|---|---|---|---|
+| `pitzDaily` | simpleFoam (SIMPLE) | steady, incompressible, turbulent (RANS): backward-facing step | inlet velocity, turbulence model (kEpsilon, realizableKE, RNGkEpsilon, kOmegaSST, kOmega), nu, mesh refinement, inlet turbulence, residual tolerance, relaxation factor, max iterations |
+| `cavity` | icoFoam (PISO) | transient, incompressible, laminar: lid-driven cavity | lid velocity, nu, end time, time step, write interval, cells per direction |
+| `damBreak` | interFoam (PIMPLE, VOF) | transient, two-phase (water/air): collapsing water column | end time, max Courant number, mesh refinement |
+
+The equations: pitzDaily solves the steady Reynolds-averaged Navier-Stokes equations
+(continuity and momentum) with a two-equation turbulence model; cavity solves the unsteady
+laminar Navier-Stokes equations; damBreak adds the transport of the water volume fraction.
+There is no energy equation in any template.
+
+## When is a result converged?
+
+"Completion is not convergence" (brief, p. 8). `check_convergence` gives one of three
+verdicts from four groups of checks:
+
+1. **Clean finish**: no fatal error, no NaN, end reached.
+2. **Residuals** (steady runs): every initial residual below its tolerance. Transient runs:
+   end time reached and Courant number below its limit (1, or 1.5 x maxCo with an adaptive
+   time step).
+3. **Mass conservation**: inflow vs outflow within 0.1 % (open domains); continuity errors
+   below 1e-5 at the end of the run (closed cavity); water balance within 0.1 %, counting the
+   water that leaves through the open top (damBreak).
+4. **Key quantity stable**: relative change of at most 1 % over the last 10 % of the run
+   (pitzDaily: inlet-outlet pressure difference; cavity: velocity at the centre).
+
+| Verdict | Meaning |
+|---|---|
+| CONVERGED | every check passes |
+| CONVERGED WITH WARNINGS | residuals stay above the tolerance but dropped by at least 2 orders of magnitude, while the key quantity and the mass balance show that the solution no longer changes |
+| NOT CONVERGED | any other failure: the results must not be reported as valid |
+
+## The Skill
+
+[`.claude/skills/openfoam-cfd/SKILL.md`](.claude/skills/openfoam-cfd/SKILL.md) tells the agent
+how to work: compute the Reynolds number first; create, inspect, mesh, run, then
+`check_convergence` before any report; a failure playbook (patch typo, missing file, syntax
+error, unknown model, Courant number, loose tolerances, run too short, oscillating SIMPLE
+iterations, mass imbalance); at most three attempts per problem; physical sanity checks; and
+reporting rules (never present a NOT CONVERGED run as valid, give settings and their source,
+evidence of convergence and limitations).
+
+## CFD studies and validation
+
+`make studies` runs every case below (`studies/run_studies.py`, 24 cases, about 20 min with 6
+in parallel) and `make figures` draws the figures and tables (`studies/make_figures.py`) in
+`results/figures` (PNG and PDF) and `results/tables` (CSV, Markdown and LaTeX).
+
+### Completion is not convergence
+
+With the tutorial's tolerance (1e-3), simpleFoam stops after about 285 iterations and reports
+convergence, while the pressure difference is still oscillating: it changes by 5 to 7 % over
+the last 10 % of the iterations. With 1e-4 the change falls below 0.5 % after about 375
+iterations; 1e-5 is never reached (residual plateau) and changes the results by less than
+0.3 %.
+
+![Tolerance study](results/figures/tolerance_study.png)
+
+| U (m/s) | tolerance | iterations | change of p_in - p_out, last 10 % | x_r / h | verdict |
+|---|---|---:|---:|---:|---|
+| 10 | 1e-3 | 283 | 4.9 % | 6.94 | NOT CONVERGED |
+| 10 | 1e-4 | 373 | 0.17 % | 7.02 | CONVERGED |
+| 10 | 1e-5 | 5000 | 0.007 % | 7.02 | CONVERGED WITH WARNINGS |
+| 15 | 1e-3 | 289 | 7.0 % | 7.02 | NOT CONVERGED |
+| 15 | 1e-4 | 377 | 0.40 % | 7.08 | CONVERGED |
+| 15 | 1e-5 | 5000 | 0.003 % | 7.08 | CONVERGED WITH WARNINGS |
+
+Our own prototype (November 2026) reported the 1e-3 runs as converged. The tools now use 1e-4
+for pitzDaily studies, and the Skill explains why.
+
+### pitzDaily: inlet velocity, turbulence model, mesh
+
+Velocity sweep (k-epsilon, 12 225 cells): the reattachment length grows slowly with the
+Reynolds number, from 6.88 h at Re_h = 12 700 to 7.10 h at Re_h = 50 800, and the
+pressure-rise coefficient C_p = (p_out - p_in) / (U^2 / 2) from 0.075 to 0.123. Mass
+imbalance stays below 0.001 %.
+
+![Velocity sweep](results/figures/velocity_sweep.png)
+
+Turbulence models at 10 m/s: k-epsilon gives the shortest recirculation (7.02 h); RNG
+k-epsilon 7.65 h, k-omega SST 7.88 h; realizable k-epsilon reattaches only on the inclined
+wall of the contraction (8.17 h), so its value depends on the geometry downstream.
+
+![Wall shear stress](results/figures/turbulence_models_wall_shear.png)
+
+The experiment measured a reattachment length of 7 step heights for the non-reacting flow at
+13.3 m/s, Re_h = 22 100 (Pitz & Daily 1983, as reported by Cannon et al. 2001;
+[source and quote](validation/pitz_daily1983.json)). k-epsilon agrees with it (+0.3 %); RNG,
+SST and realizable k-epsilon predict a longer recirculation (+9 to +17 %). The value is quoted
+to the nearest step height, the tutorial is a 2D version of the rig with a uniform inlet, and
+the first cells lie below the y+ range of the wall functions, so the agreement of k-epsilon
+should not be over-read ([table](results/tables/turbulence_models.md)).
+
+![Reattachment length by turbulence model](results/figures/turbulence_models_reattachment.png)
+
+Mesh study at 10 m/s (3 093 to 48 900 cells): the reattachment length varies by only 1.2 %
+(6.93 to 7.02 h), but the pressure-rise coefficient falls from 0.123 to 0.085. The
+first-cell y+ on the lower wall falls from 31 to 5 at the same time: the wall functions change
+regime, so the meshes do not converge towards one solution and the Richardson extrapolation
+(GCI, Celik et al. 2008) does not apply ([table](results/tables/mesh_study.md)).
+
+![Mesh study](results/figures/mesh_study.png)
+
+At 5 m/s with the tutorial's under-relaxation (0.9) the SIMPLE iterations never settle (the
+pressure difference oscillates by about 5 %). A factor of 0.7 settles them; with 0.5 the
+residuals fall below the tolerance after 2 014 iterations while the solution still drifts by
+6 %, a case that only the key-quantity check catches.
+
+![Relaxation](results/figures/relaxation_study.png)
+
+Velocity and pressure fields at 10 m/s, and the residuals of that run:
+
+![Velocity field](results/figures/pitz_velocity_field.png)
+![Pressure field](results/figures/pitz_pressure_field.png)
+![Residuals](results/figures/pitz_residuals.png)
+
+### Lid-driven cavity against Ghia et al. (1982)
+
+icoFoam at Re = 100 on four meshes (20 x 20 to 128 x 128, Courant number 0.8, 5 s of flow).
+The centreline velocities agree with Ghia, Ghia & Shin (1982) within 1.3 % of the lid
+velocity on every mesh and within 0.5 % (RMS) from 40 x 40 on
+([table](results/tables/cavity_validation.md)).
+
+![Cavity vs Ghia](results/figures/cavity_ghia.png)
+
+### damBreak
+
+interFoam with the tutorial settings (2 268 cells, adaptive time step): 2.16 % of the water
+splashes out through the open top, and the water balance closes within 0.0003 %.
+
+![damBreak](results/figures/dambreak_snapshots.png)
+
+## Benchmark
+
+`benchmark/tasks.json` holds 12 tasks on the brief's three levels:
+
+| Level | Tasks |
+|---|---|
+| 1. Run a valid case | the brief's example (pitzDaily at 15 m/s); k-omega SST with the reattachment length; cavity at Re = 100 |
+| 2. Vary and compare | velocity sweep 5/10/15 m/s; k-epsilon vs k-omega SST; mesh independence |
+| 3. Diagnose and recover | wrong patch name in 0/U; missing 0/epsilon; missing `;` in fvSolution; unknown turbulence model; unstable time step (cavity); run too short (60 iterations) |
+
+Two conditions with the same model, the same prompt and the same Docker image:
+**baseline** (Claude Code with its shell and file tools only) and **mcp** (plus our MCP
+server and Skill). `benchmark/run.py` runs `claude -p` in isolated workspaces under
+`/private/tmp/openfoam_bench` (only the project's settings are loaded; web access is
+disabled).
+
+The grader (`benchmark/grade.py`) works from what is on disk, whatever tools the agent used:
+it finds the cases the agent left, reads their settings, recomputes the reattachment length
+and the pressure-rise coefficient from the final fields, and compares them with the converged
+references of the studies (`benchmark/references.json`): within 2 % is correct, within 0.5 %
+is converged in substance. It also checks the final answer (reported values, the
+`Converged: yes|no` line, root cause for level 3) and records tool calls, turns, time and cost.
+A task succeeds when every criterion passes; a **false convergence claim** is an answer that
+says converged when the result is not.
+
+```bash
+make references                 # reference values from the studies
+make oracle                     # scripted oracle (must pass) and naive control (must fail)
+make bench MODEL=haiku REPS=3   # agent runs (uses the Claude account of `claude`)
+make grade MODEL=haiku
+make archive MODEL=haiku        # transcripts, answers and grades -> results/experiment
+make summary                    # tables and figures of the experiment
+```
+
+Validation before any agent run: the scripted oracle passes 12 of 12 tasks, and a naive
+control (tutorial settings, convergence always claimed) is rejected on 3 of 3 tasks with its
+false convergence claims flagged
+([results/tables/benchmark_validation.md](results/tables/benchmark_validation.md)).
+
+### Results: Claude Haiku 5.5, 72 runs
+
+| | Claude Code alone | Claude Code + MCP + Skill |
+|---|---:|---:|
+| Tasks fully solved | 6 / 36 (17 %) | 34 / 36 (94 %) |
+| False convergence claims | 27 / 36 (75 %) | 0 / 36 |
+| Mean cost per run (API price) | 0.018 USD | 0.011 USD |
+
+![Agent experiment](results/figures/experiment_success.png)
+
+Without the tools the agent finds and fixes every injected fault, but in 27 of 36 runs it
+reports as converged a run that simpleFoam stopped early at the tutorial's residual tolerance.
+With the tools it checks convergence in every run. Per task, the tools help on 10 of 12 tasks
+and never hurt (two-sided sign test p = 0.002). Statistics, cost, and the two failures with
+the tools checked by hand: [docs/test_report.md](docs/test_report.md).
+
+## Tests
+
+`make test` runs 39 tests (pytest, about 50 s): dictionary parser and writer, log parser,
+templates, the MCP server through an in-process client (20 tools listed, errors readable),
+the grid convergence index and the grader's reading of answers, and end-to-end runs in Docker
+(pitzDaily converged with the right reattachment length, cavity, wrong patch name, missing
+file restored from the template, unknown case or parameter, damBreak water balance).
+See [docs/test_report.md](docs/test_report.md).
+
+## Repository layout
+
+```
+openfoam_agent/     tool layer and MCP server
+  server.py           MCP server: the 20 tools
+  case.py             create, inspect, configure, edit cases
+  templates.py        the three templates and their parameters
+  foamdict.py         OpenFOAM dictionary parser and writer
+  run.py, docker.py   mesh and solver runs in Docker
+  logs.py, checks.py  log parsing and the convergence checks
+  post.py, report.py  post-processing, figures, report.md
+  history.py          run history per case
+.claude/skills/openfoam-cfd/SKILL.md    the Skill
+studies/            CFD studies, figures and tables for the report
+validation/         Ghia et al. (1982) reference data
+benchmark/          tasks, workspaces, agent runner, grader, oracle, summary
+tests/              pytest suite
+results/figures/    figures (PNG and PDF)       results/tables/   tables (CSV, MD, LaTeX)
+results/studies/    raw study results (JSON, CSV)
+docs/               development log, test report, demo video script
+prototype/          first tool layer (November 2026), kept for the record
+```
+
+## Reproducibility
+
+- OpenFOAM: Docker image `opencfd/openfoam-default:2406` (OpenFOAM v2406, ESI).
+- Python dependencies pinned in `requirements.txt` (mcp 2.4.0, numpy, matplotlib, pytest).
+- Every figure and table is produced by a script from files in `results/studies`:
+  `make studies figures` rebuilds them from scratch.
+- The agent runs record the Claude Code version, the model, the full transcript
+  (`transcript.jsonl`) and the final answer of every run.
+
+## Limitations and next steps
+
+- 2D RANS with wall functions; on the default pitzDaily mesh the lower wall is at y+ 15 to 25,
+  below the 30 to 300 range of the wall functions, which explains why the pressure rise is
+  not mesh-independent.
+- The comparison with the experiment rests on one number, the reattachment length, quoted to
+  the nearest step height by a secondary source (Cannon et al. 2001): the original paper was
+  not accessible to us, so the velocity profiles were not compared.
+- Three templates, each a fixed geometry; new geometries (snappyHexMesh) and solvers
+  (pimpleFoam, heat transfer with buoyantSimpleFoam) are the natural extensions.
+- The Skill was written with what the studies taught us on the same cases as the benchmark,
+  so the benchmark measures how well the agent uses this knowledge, not how it generalises.
+- The agent experiment uses one model (Claude Haiku 5.5) with three repetitions per task, and
+  tests the MCP server and the Skill together; an ablation (each one alone) would show which
+  brings the gain.
+- One agent (Claude Code); the MCP server is agent-independent and could be tested with
+  another MCP client.
+
+## Team
+
+| Member | Role |
+|---|---|
+| Ahmed EL KHOULY | MCP server and environment (Docker, tool layer) |
+| Alexandre Fakhfakh | agent integration and Skill |
+| Johan Coulon | CFD set-up, physics and validation |
+| Yanis Rabia | evaluation (benchmark) and report |
+
+The development log is in [docs/devlog.md](docs/devlog.md).
+
+## References
+
+- Pitz, R. W. & Daily, J. W. (1983). Combustion in a turbulent mixing layer formed at a
+  rearward-facing step. AIAA Journal 21(11), 1565-1570. https://doi.org/10.2514/3.8290
+- Cannon, S. M., Adumitroaie, V., McDaniel, K. S. & Smith, C. E. (2001). LES software for the
+  design of low emission combustion systems for Vision 21 plants: first year program review.
+  Vision 21 Program Review Meeting, Morgantown, WV. OSTI 832877,
+  https://www.osti.gov/biblio/832877
+- Ghia, U., Ghia, K. N. & Shin, C. T. (1982). High-Re solutions for incompressible flow using
+  the Navier-Stokes equations and a multigrid method. J. Comput. Phys. 48(3), 387-411.
+- Celik, I. B. et al. (2008). Procedure for estimation and reporting of uncertainty due to
+  discretization in CFD applications. J. Fluids Eng. 130(7), 078001.
+- Launder, B. E. & Spalding, D. B. (1974). The numerical computation of turbulent flows.
+  Comput. Methods Appl. Mech. Eng. 3(2), 269-289.
+- Menter, F. R. (1994). Two-equation eddy-viscosity turbulence models for engineering
+  applications. AIAA Journal 32(8), 1598-1605.
+- OpenFOAM v2406 user guide and tutorials, OpenCFD Ltd (ESI Group).
+- Model Context Protocol specification, https://modelcontextprotocol.io

@@ -1,0 +1,36 @@
+{
+ "success": {
+  "mcp": [
+   34,
+   2
+  ],
+  "baseline": [
+   6,
+   30
+  ],
+  "fisher_p": 8.700246663272982e-12,
+  "tasks_better_worse_equal": [
+   10,
+   0,
+   2
+  ],
+  "sign_test_p": 0.001953125
+ },
+ "false_convergence_claim": {
+  "mcp": [
+   0,
+   36
+  ],
+  "baseline": [
+   27,
+   9
+  ],
+  "fisher_p": 4.00514360314225e-12,
+  "tasks_fewer_more_equal": [
+   9,
+   0,
+   3
+  ],
+  "sign_test_p": 0.00390625
+ }
+}

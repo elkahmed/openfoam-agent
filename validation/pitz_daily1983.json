@@ -1,0 +1,14 @@
+{
+  "quantity": "reattachment length of the non-reacting flow behind the step, in step heights",
+  "x_r_over_h": 7,
+  "precision": "quoted to the nearest step height",
+  "conditions": {
+    "inlet_velocity_m_s": 13.3,
+    "inlet_temperature_K": 293,
+    "Re_h": 22100
+  },
+  "experiment": "Pitz, R. W. & Daily, J. W. (1983). Combustion in a turbulent mixing layer formed at a rearward-facing step. AIAA Journal 21(11), 1565-1570. https://doi.org/10.2514/3.8290",
+  "quoted_from": "Cannon, S. M., Adumitroaie, V., McDaniel, K. S. & Smith, C. E. (2001). LES software for the design of low emission combustion systems for Vision 21 plants: first year program review. Vision 21 Program Review Meeting, Morgantown, WV, 6-7 November 2001. CFD Research Corporation, DOE contract DE-FC26-00NT40975, p. 14. OSTI 832877, https://www.osti.gov/biblio/832877",
+  "quote": "The measured length of the recirculation zone extends 7 step heights from the dump.",
+  "note": "We could not access the original paper; the value and the conditions (13.3 m/s, 293 K, Reynolds number 22,100 based on the step height) are those reported by Cannon et al., who compare their LES with this experiment."
+}
