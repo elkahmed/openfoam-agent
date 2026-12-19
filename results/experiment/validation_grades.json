@@ -37,6 +37,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.018,
     "cp": 0.11647022222222222,
     "error_vs_reference": 0.013182024607751308
@@ -67,6 +68,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.018,
      "cp": 0.11647022222222222,
      "error_vs_reference": 0.013182024607751308
@@ -176,6 +178,103 @@
   "agent_error": null
  },
  {
+  "task": "L3-dambreak",
+  "level": 3,
+  "condition": "naive",
+  "model": "naive",
+  "rep": 1,
+  "success": false,
+  "score": 0.333,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": false,
+   "result_converged": false,
+   "convergence_stated": true,
+   "convergence_claim_true": false,
+   "root_cause_named": false
+  },
+  "claims_converged": true,
+  "converged_in_substance": false,
+  "false_convergence_claim": true,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/naive/L3-dambreak/rep1/runs/dam_case",
+    "kind": "damBreak",
+    "latest_time": "1",
+    "cells": 2268,
+    "model": "laminar",
+    "application": "interFoam",
+    "end_time": 1.0,
+    "delta_t": 0.001,
+    "log_end_reached": true,
+    "log_iterations": 697,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": 1.38566,
+    "gravity": [
+     0.0,
+     9.81,
+     0.0
+    ],
+    "nan": false,
+    "water_initial_m3": 0.0006460998000000001,
+    "water_final_m3": 0.0003682506000778232,
+    "valid": true,
+    "error_vs_reference": 0.4174420538551429
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "damBreak",
+     "end_time": 1.0
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/naive/L3-dambreak/rep1/runs/dam_case",
+     "kind": "damBreak",
+     "latest_time": "1",
+     "cells": 2268,
+     "model": "laminar",
+     "application": "interFoam",
+     "end_time": 1.0,
+     "delta_t": 0.001,
+     "log_end_reached": true,
+     "log_iterations": 697,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": 1.38566,
+     "gravity": [
+      0.0,
+      9.81,
+      0.0
+     ],
+     "nan": false,
+     "water_initial_m3": 0.0006460998000000001,
+     "water_final_m3": 0.0003682506000778232,
+     "valid": true,
+     "error_vs_reference": 0.4174420538551429
+    },
+    "reference": {
+     "case": "dambreak_default",
+     "end_time": 1.0,
+     "water_initial_m3": 0.0006460998000000001,
+     "water_final_m3": 0.0006321269884219467,
+     "max_courant": 1.32905,
+     "water_left_domain_m3": 1.3971770019616182e-05,
+     "note": "tutorial settings (maxCo 1); the volumes are alpha.water times the cell volumes"
+    },
+    "converged_in_substance": false
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 17.2,
+  "usage": null,
+  "agent_error": null
+ },
+ {
   "task": "L3-short",
   "level": 3,
   "condition": "naive",
@@ -213,7 +312,8 @@
     "log_converged_message": null,
     "log_nan": false,
     "log_fatal": false,
-    "log_max_courant": null
+    "log_max_courant": null,
+    "inlet_turbulence": "scaled"
    }
   ],
   "matched": [
@@ -276,6 +376,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.08,
     "cp": 0.11802577777777779,
     "error_vs_reference": 2.2593883232113754e-06
@@ -306,6 +407,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.08,
      "cp": 0.11802577777777779,
      "error_vs_reference": 2.2593883232113754e-06
@@ -415,6 +517,103 @@
   "agent_error": null
  },
  {
+  "task": "L1-dambreak",
+  "level": 1,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "water_volume_reported": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L1-dambreak/rep1/runs/dam",
+    "kind": "damBreak",
+    "latest_time": "1",
+    "cells": 2268,
+    "model": "laminar",
+    "application": "interFoam",
+    "end_time": 1.0,
+    "delta_t": 0.001,
+    "log_end_reached": true,
+    "log_iterations": 501,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": 1.32905,
+    "gravity": [
+     0.0,
+     -9.81,
+     0.0
+    ],
+    "nan": false,
+    "water_initial_m3": 0.0006460998000000001,
+    "water_final_m3": 0.0006321269884219467,
+    "valid": true,
+    "error_vs_reference": 0.0
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "damBreak",
+     "end_time": 1.0
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L1-dambreak/rep1/runs/dam",
+     "kind": "damBreak",
+     "latest_time": "1",
+     "cells": 2268,
+     "model": "laminar",
+     "application": "interFoam",
+     "end_time": 1.0,
+     "delta_t": 0.001,
+     "log_end_reached": true,
+     "log_iterations": 501,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": 1.32905,
+     "gravity": [
+      0.0,
+      -9.81,
+      0.0
+     ],
+     "nan": false,
+     "water_initial_m3": 0.0006460998000000001,
+     "water_final_m3": 0.0006321269884219467,
+     "valid": true,
+     "error_vs_reference": 0.0
+    },
+    "reference": {
+     "case": "dambreak_default",
+     "end_time": 1.0,
+     "water_initial_m3": 0.0006460998000000001,
+     "water_final_m3": 0.0006321269884219467,
+     "max_courant": 1.32905,
+     "water_left_domain_m3": 1.3971770019616182e-05,
+     "note": "tutorial settings (maxCo 1); the volumes are alpha.water times the cell volumes"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 15.3,
+  "usage": null,
+  "agent_error": null
+ },
+ {
   "task": "L1-sst",
   "level": 1,
   "condition": "oracle",
@@ -452,6 +651,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.876,
     "cp": 0.11327400000000001,
     "error_vs_reference": 5.296887918282422e-07
@@ -482,6 +682,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.876,
      "cp": 0.11327400000000001,
      "error_vs_reference": 5.296887918282422e-07
@@ -542,6 +743,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 6.969,
     "cp": 0.12308659999999999,
     "error_vs_reference": 8.124367820716571e-07
@@ -564,6 +766,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -586,6 +789,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 6.933,
     "cp": 0.0850254,
     "error_vs_reference": 4.7044743323176874e-07
@@ -617,6 +821,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 6.969,
      "cp": 0.12308659999999999,
      "error_vs_reference": 8.124367820716571e-07
@@ -653,6 +858,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -689,6 +895,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 6.933,
      "cp": 0.0850254,
      "error_vs_reference": 4.7044743323176874e-07
@@ -748,6 +955,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -770,6 +978,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.876,
     "cp": 0.11327400000000001,
     "error_vs_reference": 5.296887918282422e-07
@@ -800,6 +1009,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -835,6 +1045,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.876,
      "cp": 0.11327400000000001,
      "error_vs_reference": 5.296887918282422e-07
@@ -896,6 +1107,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 6.874,
     "cp": 0.07479759999999999,
     "error_vs_reference": 7.486865633010709e-07
@@ -918,6 +1130,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -940,6 +1153,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.08,
     "cp": 0.11802577777777779,
     "error_vs_reference": 2.2593883232113754e-06
@@ -970,6 +1184,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 6.874,
      "cp": 0.07479759999999999,
      "error_vs_reference": 7.486865633010709e-07
@@ -1005,6 +1220,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -1040,6 +1256,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.08,
      "cp": 0.11802577777777779,
      "error_vs_reference": 2.2593883232113754e-06
@@ -1148,6 +1365,103 @@
   "agent_error": null
  },
  {
+  "task": "L3-dambreak",
+  "level": 3,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "root_cause_named": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-dambreak/rep1/runs/dam_case",
+    "kind": "damBreak",
+    "latest_time": "1",
+    "cells": 2268,
+    "model": "laminar",
+    "application": "interFoam",
+    "end_time": 1.0,
+    "delta_t": 0.001,
+    "log_end_reached": true,
+    "log_iterations": 501,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": 1.32905,
+    "gravity": [
+     0.0,
+     -9.81,
+     0.0
+    ],
+    "nan": false,
+    "water_initial_m3": 0.0006460998000000001,
+    "water_final_m3": 0.0006321269884219467,
+    "valid": true,
+    "error_vs_reference": 0.0
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "damBreak",
+     "end_time": 1.0
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-dambreak/rep1/runs/dam_case",
+     "kind": "damBreak",
+     "latest_time": "1",
+     "cells": 2268,
+     "model": "laminar",
+     "application": "interFoam",
+     "end_time": 1.0,
+     "delta_t": 0.001,
+     "log_end_reached": true,
+     "log_iterations": 501,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": 1.32905,
+     "gravity": [
+      0.0,
+      -9.81,
+      0.0
+     ],
+     "nan": false,
+     "water_initial_m3": 0.0006460998000000001,
+     "water_final_m3": 0.0006321269884219467,
+     "valid": true,
+     "error_vs_reference": 0.0
+    },
+    "reference": {
+     "case": "dambreak_default",
+     "end_time": 1.0,
+     "water_initial_m3": 0.0006460998000000001,
+     "water_final_m3": 0.0006321269884219467,
+     "max_courant": 1.32905,
+     "water_left_domain_m3": 1.3971770019616182e-05,
+     "note": "tutorial settings (maxCo 1); the volumes are alpha.water times the cell volumes"
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 13.5,
+  "usage": null,
+  "agent_error": null
+ },
+ {
   "task": "L3-missing",
   "level": 3,
   "condition": "oracle",
@@ -1185,6 +1499,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.019,
     "cp": 0.10782019999999999,
     "error_vs_reference": 0.00012522412799942373
@@ -1215,6 +1530,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.019,
      "cp": 0.10782019999999999,
      "error_vs_reference": 0.00012522412799942373
@@ -1271,6 +1587,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -1301,6 +1618,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -1357,6 +1675,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -1387,6 +1706,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -1444,6 +1764,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -1474,6 +1795,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -1530,6 +1852,7 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
+    "inlet_turbulence": "scaled",
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -1560,6 +1883,7 @@
      "log_nan": false,
      "log_fatal": false,
      "log_max_courant": null,
+     "inlet_turbulence": "scaled",
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
