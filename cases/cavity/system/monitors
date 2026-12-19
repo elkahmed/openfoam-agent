@@ -1,0 +1,18 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Monitors added by openfoam_agent. They are written at every iteration or
+  time step and read by the automatic checks (key quantities, mass balance).
+\*---------------------------------------------------------------------------*/
+probes
+{
+    type            probes;
+    libs            (sampling);
+    writeControl    timeStep;
+    writeInterval   1;
+    fields          (U p);
+    probeLocations
+    (
+        (0.05 0.05 0.005)
+        (0.05 0.09 0.005)
+        (0.09 0.05 0.005)
+    );
+}
