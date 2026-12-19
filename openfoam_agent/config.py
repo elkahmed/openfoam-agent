@@ -30,8 +30,14 @@ KEY_QUANTITY_WINDOW_FRACTION = 0.1
 KEY_QUANTITY_WINDOW_MIN = 20
 #: Largest Courant number accepted for the transient solvers used here.
 COURANT_MAX = 1.0
-#: Agents may retry a failing run at most this many times.
+#: A case may be run at most this many times in a row without a converged result (since it
+#: was created or since its last CONVERGED verdict); run_solver then refuses to run it again.
 MAX_ATTEMPTS = 3
+#: Physical plausibility (physics.py): largest angle between a direction of a case (gravity,
+#: inflow) and the same direction in its template, and largest relative difference between
+#: the magnitudes of the two gravity vectors.
+DIRECTION_MAX_ANGLE_DEG = 45.0
+GRAVITY_MAX_REL_DIFF = 0.05
 #: residuals above the tolerance that dropped by at least this many orders of magnitude are
 #: accepted (CONVERGED WITH WARNINGS) when the key quantity is stable and mass is conserved
 RESIDUAL_PLATEAU_MIN_DROP = 2

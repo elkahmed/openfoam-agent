@@ -77,6 +77,10 @@ class Template:
     read: Callable[[Path], dict]
     derived: Callable[[dict], dict]
     preprocess: list[str] = field(default_factory=lambda: ["blockMesh"])
+    #: physical settings of the tutorial that physics.py compares a case with:
+    #: "gravity" (vector, m/s2) and "inflow" ({"patch", "direction"}: the inlet velocity
+    #: points into the domain along this direction)
+    reference: dict = field(default_factory=dict)
 
     def describe(self) -> dict:
         return {"name": self.name, "solver": self.solver, "description": self.description,
@@ -313,6 +317,7 @@ PITZ = Template(
     },
     monitors="pressureInlet, pressureOutlet (areaAverage p), flowRateInlet, flowRateOutlet (sum phi)",
     setup=_pitz_setup, apply=_pitz_apply, read=_pitz_read, derived=_pitz_derived,
+    reference={"inflow": {"patch": "inlet", "direction": (1.0, 0.0, 0.0)}},
 )
 
 
@@ -488,6 +493,7 @@ DAMBREAK = Template(
     monitors="waterVolume (volume integral of alpha.water)",
     setup=_dambreak_setup, apply=_dambreak_apply, read=_dambreak_read,
     derived=lambda p: {}, preprocess=["blockMesh", "setFields"],
+    reference={"gravity": (0.0, -9.81, 0.0)},
 )
 
 

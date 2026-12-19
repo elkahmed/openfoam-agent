@@ -75,3 +75,16 @@ def test_pitzdaily_end_to_end(runs):
     report = oa.write_report("pz", request="pitzDaily at 10 m/s", conclusions="test")
     text = (runs / "pz" / "results" / "report.md").read_text()
     assert "Convergence" in text and "pass" in text, report
+
+
+def test_reversed_gravity_converges_but_is_flagged(runs):
+    """The fault of task L3-dambreak: the numerics are fine, the physics is not."""
+    oa.create_case("dbg", "damBreak", {"end_time": 0.2})
+    g = runs / "dbg" / "constant" / "g"
+    g.write_text(g.read_text().replace("(0 -9.81 0)", "(0 9.81 0)"))
+    assert any("points up" in w for w in oa.inspect_case("dbg")["plausibility_warnings"])
+    assert oa.generate_mesh("dbg")["ok"]
+    assert oa.run_solver("dbg")["status"] == "completed"
+    conv = oa.check_convergence("dbg")
+    assert conv["converged"], conv["verdict"]
+    assert conv["verdict"].startswith("CONVERGED WITH WARNINGS") and "gravity" in conv["verdict"]

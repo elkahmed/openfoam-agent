@@ -5,7 +5,7 @@
 | list_templates |  | List the case templates (pitzDaily, cavity, damBreak) with their solver, physics, and the parameters that configure_case accepts (units, defaults, allowed ranges) |
 | create_case | name, template, parameters, overwrite | Create a new case folder from a template and optionally set parameters, e.g. create_case("pitz_U15", "pitzDaily", {"inlet_velocity": 15}) |
 | list_cases |  | List existing cases with their template, mesh status and last action |
-| inspect_case | name | Read a case: files, solver, parameters (with derived Reynolds number), boundary conditions per field and patch, mesh, numerics, and problems_found (syntax errors, missing files, patch-name mismatches...) detected without running anything |
+| inspect_case | name | Read a case: files, solver, parameters (with derived Reynolds number), boundary conditions per field and patch, mesh, numerics, problems_found (syntax errors, missing files, patch-name mismatches...) and plausibility_warnings (physical settings that differ from the template: gravity, inflow direction, fluid properties), without running anything |
 | configure_case | name, parameters | Set template parameters, e.g. {"inlet_velocity": 15, "turbulence_model": "kOmegaSST"} |
 | set_boundary_condition | name, field, patch, type, value, extra | Replace the boundary condition of one patch in 0/<field>, e.g. field="U", patch="inlet", type="fixedValue", value=[15, 0, 0] |
 | set_parameter | name, file, entry, value | Set any entry of an OpenFOAM dictionary file, e.g. file="system/controlDict", entry="endTime", value="1000"; nested entries use '/', e.g. entry= "relaxationFactors/equations/U" |
