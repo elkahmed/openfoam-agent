@@ -2,6 +2,9 @@
 
     python -m benchmark.run --model haiku --conditions baseline mcp --tasks L1-brief --reps 1
 
+Conditions: baseline, mcp (MCP server and Skill), mcp_only, skill_only (the ablation).
+A run that already has an answer is kept: --overwrite runs it again.
+
 Each run writes, in /private/tmp/openfoam_bench/<model>/<condition>/<task>/rep<k>/ (--root):
   transcript.jsonl  the stream-json event log (every tool call and result)
   answer.md         the agent's final answer
@@ -115,10 +118,15 @@ def main(argv=None) -> None:
     ap.add_argument("-j", "--jobs", type=int, default=3, help="agent runs at the same time")
     ap.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     ap.add_argument("--max-turns", type=int, default=80)
+    ap.add_argument("--overwrite", action="store_true", help="run again runs that have an answer")
     args = ap.parse_args(argv)
     jobs = [(c, t, r) for r in range(args.first_rep, args.first_rep + args.reps)
             for t in args.tasks for c in args.conditions]
-    print(f"{len(jobs)} runs with {args.model}, {args.jobs} at a time", flush=True)
+    done = [j for j in jobs if not args.overwrite and
+            (workdir_for(args.root, args.model, *j) / "answer.md").exists()]
+    jobs = [j for j in jobs if j not in done]
+    print(f"{len(jobs)} runs with {args.model}, {args.jobs} at a time"
+          + (f"; {len(done)} kept (already answered)" if done else ""), flush=True)
     for c, t, r in jobs:      # fault injection is not thread-safe: prepare everything first
         prepare(get_task(t), c, workdir_for(args.root, args.model, c, t, r))
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
