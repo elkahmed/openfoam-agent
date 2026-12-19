@@ -4,7 +4,7 @@ MODEL  ?= haiku
 REPS   ?= 1
 JOBS   ?= 3
 
-.PHONY: setup image test test-fast server studies figures references oracle bench grade summary clean
+.PHONY: setup image test test-fast server studies figures references oracle bench grade archive summary clean
 
 setup:            ## create the virtual environment: pinned dependencies, then the package
 	python3 -m venv .venv && $(PY) -m pip install -q -r requirements.txt && $(PY) -m pip install -q --no-deps -e .
@@ -40,6 +40,9 @@ bench:            ## agent runs (uses the Claude account of `claude`): make benc
 
 grade:            ## grade the agent runs of MODEL
 	$(PY) -m benchmark.grade /private/tmp/openfoam_bench/$(MODEL)
+
+archive:          ## keep the transcripts, answers and grades of MODEL in results/experiment
+	$(PY) -m benchmark.archive /private/tmp/openfoam_bench/$(MODEL)
 
 summary:          ## tables and figures of the agent experiment
 	$(PY) -m benchmark.summarize /private/tmp/openfoam_bench/$(MODEL)

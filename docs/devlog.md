@@ -59,8 +59,34 @@ CFD studies (`studies/`), validation data (`validation/ghia1982_re100.csv`), ben
 | The GCI procedure gave an "extrapolated" pressure-rise coefficient that made no sense | the convergence ratio is above 1: the meshes do not converge monotonically, because the first-cell y+ falls from 31 to 5 and the wall functions change regime | convergence ratio checked before any extrapolation; the limitation is stated |
 | The experimental reattachment length of Pitz & Daily (1983) could not be retrieved online | publisher pages are not accessible to us from here | to be added from the paper itself |
 
+### Pilot of the agent experiment
+
+Four runs (tasks L1-brief and L3-patch, with and without the MCP server and Skill, Claude
+Haiku 5.5): 48 to 67 s and about 0.01 USD per run (API price).
+
+- Claude Code alone trusted simpleFoam's "SIMPLE solution converged" message in both runs and
+  claimed convergence: two false convergence claims (the tutorial tolerance, see above).
+- With the MCP server and Skill, L1-brief was solved as intended (tolerance 1e-4 "following
+  the skill", verdict CONVERGED, x_r = 7.08 h). On L3-patch the agent found and fixed the
+  wrong patch name, but ran simpleFoam through the shell (the environment note of the prompt
+  showed a `docker run` example), then stopped at NOT CONVERGED, because the prompt asked to
+  keep the "current settings" and also to confirm convergence, which is impossible with the
+  tutorial tolerance.
+
+Changes before the main experiment, the same for both conditions: the prompts say which
+settings must be kept (the physical set-up) and that numerical settings may change, and the
+level 2 prompts ask for converged results; the grader has a "result converged" criterion for
+every task that asks for a converged result (all but the brief's example, which asks to
+assess convergence); the `docker run` example is presented as a note for shell use; the
+agent runs start with a clean environment (no variables of the Claude Code session that
+launches them) and without the tools that reach outside the run (messages to other sessions,
+schedules, notifications). The server instructions now also say to apply the advice of a
+failed check and run again, and to prefer the tools to shell commands. The oracle still
+passes 12 of 12 tasks with the stricter grader; the naive control is still rejected.
+
 ## Still to do
 
-- Run the agent experiment (baseline vs MCP + Skill) and add its results to the test report.
+- Main agent experiment (72 runs: 12 tasks, 2 conditions, 3 repetitions, Claude Haiku 5.5):
+  results to be added to the test report.
 - Add the experimental reattachment length of Pitz & Daily (1983).
 - Technical report, demo video.

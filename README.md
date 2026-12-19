@@ -240,6 +240,7 @@ make references                 # reference values from the studies
 make oracle                     # scripted oracle (must pass) and naive control (must fail)
 make bench MODEL=haiku REPS=2   # agent runs (uses the Claude account of `claude`)
 make grade MODEL=haiku
+make archive MODEL=haiku        # transcripts, answers and grades -> results/experiment
 make summary                    # tables and figures of the experiment
 ```
 

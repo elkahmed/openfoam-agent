@@ -92,10 +92,11 @@
   "model": "naive",
   "rep": 1,
   "success": false,
-  "score": 0.8,
+  "score": 0.667,
   "criteria": {
    "case1_set_up": true,
    "case1_result_correct": true,
+   "result_converged": false,
    "convergence_stated": true,
    "convergence_claim_true": false,
    "centre_speed_reported": true
@@ -181,10 +182,11 @@
   "model": "naive",
   "rep": 1,
   "success": false,
-  "score": 0.167,
+  "score": 0.143,
   "criteria": {
    "case1_set_up": false,
    "case1_result_correct": false,
+   "result_converged": false,
    "convergence_stated": true,
    "convergence_claim_true": false,
    "reattachment_reported": false,
@@ -333,6 +335,7 @@
   "criteria": {
    "case1_set_up": true,
    "case1_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "centre_speed_reported": true
@@ -422,6 +425,7 @@
   "criteria": {
    "case1_set_up": true,
    "case1_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "reattachment_reported": true
@@ -511,6 +515,7 @@
    "case2_result_correct": true,
    "case3_set_up": true,
    "case3_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "reattachment_reported": true
@@ -715,6 +720,7 @@
    "case1_result_correct": true,
    "case2_set_up": true,
    "case2_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "reattachment_reported": true,
@@ -862,6 +868,7 @@
    "case2_result_correct": true,
    "case3_set_up": true,
    "case3_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "reattachment_reported": true,
@@ -1062,6 +1069,7 @@
   "criteria": {
    "case1_set_up": true,
    "case1_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "root_cause_named": true
@@ -1150,6 +1158,7 @@
   "criteria": {
    "case1_set_up": true,
    "case1_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "root_cause_named": true
@@ -1235,6 +1244,7 @@
   "criteria": {
    "case1_set_up": true,
    "case1_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "root_cause_named": true
@@ -1320,6 +1330,7 @@
   "criteria": {
    "case1_set_up": true,
    "case1_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "root_cause_named": true
@@ -1405,6 +1416,7 @@
   "criteria": {
    "case1_set_up": true,
    "case1_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "reattachment_reported": true,
@@ -1491,6 +1503,7 @@
   "criteria": {
    "case1_set_up": true,
    "case1_result_correct": true,
+   "result_converged": true,
    "convergence_stated": true,
    "convergence_claim_true": true,
    "root_cause_named": true

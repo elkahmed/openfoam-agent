@@ -66,7 +66,7 @@ def write_table(stem: str, header: list[str], rows: list[list], caption: str,
     """One table, three formats: CSV (raw values), Markdown and LaTeX (formatted)."""
     TAB.mkdir(parents=True, exist_ok=True)
     with open(TAB / f"{stem}.csv", "w", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(header)
         w.writerows(rows)
     txt = [[fmt(v) for v in r] for r in rows]

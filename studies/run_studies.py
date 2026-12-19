@@ -69,7 +69,7 @@ STUDIES = {
 def _save_csv(path: Path, header: list[str], columns: list) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(header)
         for row in zip(*columns):
             w.writerow([f"{v:.8g}" if isinstance(v, (float, np.floating)) else v for v in row])

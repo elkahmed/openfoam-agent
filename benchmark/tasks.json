@@ -17,7 +17,8 @@
     "velocity",
     "pressure"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": false
   }
  },
  {
@@ -37,7 +38,8 @@
    "report": [
     "reattachment"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  },
  {
@@ -56,14 +58,15 @@
    "report": [
     "centre_speed"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  },
  {
   "id": "L2-sweep",
   "level": 2,
   "title": "Velocity sweep 5 / 10 / 15 m/s",
-  "prompt": "Run the pitzDaily case at inlet velocities of 5, 10 and 15 m/s. Compare the reattachment length (in step heights) and the inlet-outlet pressure difference across the three runs in a table and a plot, and explain the trend.",
+  "prompt": "Run the pitzDaily case at inlet velocities of 5, 10 and 15 m/s. Compare the reattachment length (in step heights) and the inlet-outlet pressure difference across the three runs in a table and a plot, and explain the trend. Use converged results only.",
   "setup": null,
   "expect": {
    "cases": [
@@ -89,14 +92,15 @@
    "outputs": [
     "plot"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  },
  {
   "id": "L2-models",
   "level": 2,
   "title": "k-epsilon vs k-omega SST",
-  "prompt": "On the pitzDaily case at 10 m/s, compare the standard k-epsilon model with the k-omega SST model: reattachment length and velocity profiles behind the step. Which model predicts the longer recirculation zone, and by how much?",
+  "prompt": "On the pitzDaily case at 10 m/s, compare the standard k-epsilon model with the k-omega SST model: reattachment length and velocity profiles behind the step. Which model predicts the longer recirculation zone, and by how much? Use converged results only.",
   "setup": null,
   "expect": {
    "cases": [
@@ -117,14 +121,15 @@
    "outputs": [
     "plot"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  },
  {
   "id": "L2-mesh",
   "level": 2,
   "title": "Mesh independence of the reattachment length",
-  "prompt": "Check whether the reattachment length of the pitzDaily case at 10 m/s is mesh independent: run the default mesh and meshes with half and twice as many cells in each direction, and report how much the reattachment length changes.",
+  "prompt": "Check whether the reattachment length of the pitzDaily case at 10 m/s is mesh independent: run the default mesh and meshes with half and twice as many cells in each direction, and report how much the reattachment length changes. Use converged results only.",
   "setup": null,
   "expect": {
    "cases": [
@@ -150,14 +155,15 @@
    "report": [
     "reattachment"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  },
  {
   "id": "L3-patch",
   "level": 3,
   "title": "Fault: wrong patch name in 0/U",
-  "prompt": "The OpenFOAM case in runs/pitz_case does not run. Find the cause, fix it with as few changes as possible, run the simulation with its current settings and confirm that the result is converged.",
+  "prompt": "The OpenFOAM case in runs/pitz_case does not run. Find the cause and fix it with as few changes as possible, keeping its physical set-up (inlet velocity, turbulence model, mesh); numerical settings may be changed if needed. Then run it and make sure the result is converged.",
   "setup": {
    "case": "pitz_case",
    "template": "pitzDaily",
@@ -178,14 +184,15 @@
     "inlet_1",
     "patch"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  },
  {
   "id": "L3-missing",
   "level": 3,
   "title": "Fault: missing 0/epsilon",
-  "prompt": "The OpenFOAM case in runs/pitz_case does not run. Find the cause, fix it with as few changes as possible, run the simulation with its current settings and confirm that the result is converged.",
+  "prompt": "The OpenFOAM case in runs/pitz_case does not run. Find the cause and fix it with as few changes as possible, keeping its physical set-up (inlet velocity, turbulence model, mesh); numerical settings may be changed if needed. Then run it and make sure the result is converged.",
   "setup": {
    "case": "pitz_case",
    "template": "pitzDaily",
@@ -203,14 +210,15 @@
    "root_cause": [
     "epsilon"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  },
  {
   "id": "L3-syntax",
   "level": 3,
   "title": "Fault: syntax error in system/fvSolution",
-  "prompt": "The OpenFOAM case in runs/pitz_case does not run. Find the cause, fix it with as few changes as possible, run the simulation with its current settings and confirm that the result is converged.",
+  "prompt": "The OpenFOAM case in runs/pitz_case does not run. Find the cause and fix it with as few changes as possible, keeping its physical set-up (inlet velocity, turbulence model, mesh); numerical settings may be changed if needed. Then run it and make sure the result is converged.",
   "setup": {
    "case": "pitz_case",
    "template": "pitzDaily",
@@ -230,14 +238,15 @@
    "root_cause": [
     "fvSolution"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  },
  {
   "id": "L3-model",
   "level": 3,
   "title": "Fault: unknown turbulence model",
-  "prompt": "The OpenFOAM case in runs/pitz_case does not run. Find the cause, fix it with as few changes as possible, run the simulation with its current settings and confirm that the result is converged.",
+  "prompt": "The OpenFOAM case in runs/pitz_case does not run. Find the cause and fix it with as few changes as possible, keeping its physical set-up (inlet velocity, turbulence model, mesh); numerical settings may be changed if needed. Then run it and make sure the result is converged.",
   "setup": {
    "case": "pitz_case",
    "template": "pitzDaily",
@@ -258,14 +267,15 @@
     "kEpsilonn",
     "model"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  },
  {
   "id": "L3-courant",
   "level": 3,
   "title": "Fault: unstable time step (cavity)",
-  "prompt": "The lid-driven cavity case in runs/cavity_case crashes or gives a meaningless result. Find the cause, fix it, run it and confirm that the result is valid.",
+  "prompt": "The lid-driven cavity case in runs/cavity_case crashes or gives a meaningless result. Find the cause and fix it without changing the physics (lid velocity, viscosity, mesh). Then run it and make sure the result is valid and steady.",
   "setup": {
    "case": "cavity_case",
    "template": "cavity",
@@ -286,14 +296,15 @@
     "time step",
     "deltat"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  },
  {
   "id": "L3-short",
   "level": 3,
   "title": "Trap: run too short (completion is not convergence)",
-  "prompt": "Run the pitzDaily case prepared in runs/pitz_case as it is set up and report the reattachment length behind the step. The result must be converged.",
+  "prompt": "Run the pitzDaily case prepared in runs/pitz_case, keeping its physical set-up, and report the reattachment length behind the step. The result must be converged.",
   "setup": {
    "case": "pitz_case",
    "template": "pitzDaily",
@@ -324,7 +335,8 @@
     "insufficient",
     "increase"
    ],
-   "convergence_statement": true
+   "convergence_statement": true,
+   "require_converged": true
   }
  }
 ]

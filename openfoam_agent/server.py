@@ -26,7 +26,9 @@ A run that completes is NOT necessarily converged: always call check_convergence
 residuals, mass conservation (imbalance <= {MASS_IMBALANCE_MAX_PCT} %) and that the key
 quantity changes by less than {KEY_QUANTITY_REL_TOL:.0%} at the end of the run. Verdicts:
 CONVERGED; CONVERGED WITH WARNINGS (residuals above tolerance but the solution no longer
-changes: report the results with the warning); NOT CONVERGED (do not report as valid).
+changes: report the results with the warning); NOT CONVERGED (do not report as valid: apply
+the advice of the failed checks, e.g. a tighter residual_tolerance or more iterations, and run
+again). Use these tools rather than shell commands to edit, mesh and run cases.
 If a step fails: read the error, inspect_case (its problems_found list), fix the case
 (configure_case, set_boundary_condition, set_parameter, edit_case_file, restore_from_template)
 and run again; at most {MAX_ATTEMPTS} attempts. Never report results of a run that did not
