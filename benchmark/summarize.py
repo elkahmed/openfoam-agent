@@ -39,6 +39,16 @@ def fisher_exact(a: int, b: int, c: int, d: int) -> float:
     return min(1.0, sum(prob(x) for x in range(lo, hi + 1) if prob(x) <= p_obs * (1 + 1e-9)))
 
 
+def sign_test(better: int, worse: int) -> float:
+    """Two-sided sign test on paired units (here tasks): how many favour each condition, ties
+    left out."""
+    from math import comb
+    n, k = better + worse, max(better, worse)
+    if n == 0:
+        return 1.0
+    return min(1.0, 2 * sum(comb(n, i) for i in range(k, n + 1)) / 2 ** n)
+
+
 def mean(xs):
     xs = [x for x in xs if x is not None]
     return st.mean(xs) if xs else None
@@ -126,15 +136,35 @@ def main(argv=None) -> None:
             return k, len(gs) - k
         sb, sm = counts("baseline", "success"), counts("mcp", "success")
         fb, fm = counts("baseline", "false_convergence_claim"), counts("mcp", "false_convergence_claim")
+        def per_task(key, sign):
+            """Tasks where the MCP condition does better (sign * rate difference > 0), worse, equally."""
+            out = [0, 0, 0]
+            for _, tid in tasks:
+                r = {c: mean([float(bool(g[key])) for g in grades
+                              if g["task"] == tid and g["condition"] == c]) for c in ("mcp", "baseline")}
+                if None in r.values():
+                    continue
+                d = sign * (r["mcp"] - r["baseline"])
+                out[0 if d > 0 else 1 if d < 0 else 2] += 1
+            return out
+        tb, tf = per_task("success", 1), per_task("false_convergence_claim", -1)
         notes = (f"All tasks: {sm[0]}/{sum(sm)} runs solved with the MCP server and Skill against "
                  f"{sb[0]}/{sum(sb)} without (two-sided Fisher exact test p = "
                  f"{fisher_exact(sm[0], sm[1], sb[0], sb[1]):.2g}); false convergence claims "
                  f"{fm[0]}/{sum(fm)} against {fb[0]}/{sum(fb)} "
-                 f"(p = {fisher_exact(fm[0], fm[1], fb[0], fb[1]):.2g}).")
+                 f"(p = {fisher_exact(fm[0], fm[1], fb[0], fb[1]):.2g}). The runs of one task are "
+                 f"not independent, so per task: the MCP server and Skill do better on {tb[0]} of "
+                 f"{sum(tb)} tasks, worse on {tb[1]} and equally on {tb[2]} (two-sided sign test "
+                 f"p = {sign_test(tb[0], tb[1]):.2g}); they give fewer false convergence claims on "
+                 f"{tf[0]} tasks, more on {tf[1]} and as many on {tf[2]} "
+                 f"(p = {sign_test(tf[0], tf[1]):.2g}).")
         (OUT / "tests.json").write_text(json.dumps({
-            "success": {"mcp": sm, "baseline": sb, "fisher_p": fisher_exact(sm[0], sm[1], sb[0], sb[1])},
+            "success": {"mcp": sm, "baseline": sb, "fisher_p": fisher_exact(sm[0], sm[1], sb[0], sb[1]),
+                        "tasks_better_worse_equal": tb, "sign_test_p": sign_test(tb[0], tb[1])},
             "false_convergence_claim": {"mcp": fm, "baseline": fb,
-                                        "fisher_p": fisher_exact(fm[0], fm[1], fb[0], fb[1])}},
+                                        "fisher_p": fisher_exact(fm[0], fm[1], fb[0], fb[1]),
+                                        "tasks_fewer_more_equal": tf,
+                                        "sign_test_p": sign_test(tf[0], tf[1])}},
             indent=1))
     write_table("experiment_by_level",
                 ["level", "agent", "runs", "success rate", "mean score", "false convergence claims",
@@ -142,8 +172,8 @@ def main(argv=None) -> None:
                 f"Agent benchmark per level ({', '.join(models)})", notes)
     # success rate and false convergence claims per level: two panels, grouped bars
     levels = [r[0] for r in lrows if r[1] == LABEL[conds[0]]]
-    names = {"L1": "Level 1:\nrun a case", "L2": "Level 2:\nvary / compare",
-             "L3": "Level 3:\ndiagnose / recover", "all": "All tasks"}
+    names = {"L1": "Level 1:\nrun a case", "L2": "Level 2:\nvary and\ncompare",
+             "L3": "Level 3:\ndiagnose\nand recover", "all": "All tasks"}
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0), sharey=True)
     width = 0.8 / len(conds)
     x = np.arange(len(levels))

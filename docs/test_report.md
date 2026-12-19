@@ -113,7 +113,62 @@ results.
 
 ### Main experiment
 
-72 runs (12 tasks x 2 conditions x 3 repetitions, Claude Haiku 5.5): results to be added.
+72 runs on 19 December 2026 (12 tasks x 2 conditions x 3 repetitions, Claude Haiku 5.5, Claude
+Code 2.1.353, four runs at a time). The agents used the code of commit a22a935; `openfoam_agent/`,
+the Skill and the benchmark prompts have not changed since. All 72 runs finished without an
+agent error; together they cost 1.04 USD at API prices.
+
+| | Claude Code alone | Claude Code + MCP + Skill |
+|---|---:|---:|
+| Tasks fully solved | 6 / 36 (17 %) | 34 / 36 (94 %) |
+| Level 1: run a case | 3 / 9 | 9 / 9 |
+| Level 2: vary and compare | 0 / 9 | 8 / 9 |
+| Level 3: diagnose and recover | 3 / 18 | 17 / 18 |
+| False convergence claims | 27 / 36 (75 %) | 0 / 36 |
+| Fault named (level 3) | 18 / 18 | 17 / 18 |
+| Mean score (fraction of the criteria met) | 0.73 | 0.99 |
+| Mean wall time per run | 128 s | 224 s |
+| Mean output tokens per run | 13 900 | 5 100 |
+| Mean failed tool calls per run | 4.8 | 0.8 |
+| Mean cost per run (API price) | 0.018 USD | 0.011 USD |
+
+Two-sided Fisher exact tests on the runs give p = 8.7e-12 for success and p = 4e-12 for false
+convergence claims. The three runs of a task are not independent, so the comparison per task
+is the safer one: with the tools the agent does better on 10 of 12 tasks and worse on none
+(the two cavity tasks are solved in both conditions; two-sided sign test p = 0.002), and it
+gives fewer false convergence claims on 9 tasks and more on none (p = 0.004)
+([by level](../results/tables/experiment_by_level.md),
+[by task](../results/tables/experiment_by_task.md),
+[figure](../results/figures/experiment_success.png),
+[scores](../results/figures/experiment_scores.png)).
+
+**Without the tools**, the agent found and fixed every injected fault (18 of 18): the
+diagnosis is not what fails, the verification is. In the 27 runs with a false convergence
+claim it kept the tutorial's residual tolerance (1e-3) in every case it ran; in 36 of these 37
+cases simpleFoam stopped early with its message "SIMPLE solution converged in ... iterations",
+which the agent reported as convergence, while its reattachment length still differed from the
+converged one by 0.8 to 6.3 %. Its only successes are the two cavity tasks, where the solver
+(icoFoam) does not stop on a residual tolerance. On the mesh study it answered "Converged: no",
+which is honest, but it did not converge the finest mesh.
+
+**With the tools**, the agent called `check_convergence` in every run (36 of 36), loaded the
+Skill in 32 and ran the solver through `run_solver` in 35; shell calls fell from 16 to 3 per
+run. The runs took longer, because the solver ran to a tighter tolerance, but the agent wrote
+about a third of the output tokens and the runs cost less. The four runs that did not load the
+Skill also succeeded, through the tools and the server's instructions: which of the two brings
+the gain is not separated by this experiment. The two failures, checked by hand:
+
+- L2-models, repetition 2: both reattachment lengths are exact (7.019 and 7.876 h) and the
+  text reports k-omega SST as "converged with a warning", but the last line says
+  "Converged: no". The grader counts the wrong final line; it is a cautious error, not a
+  false convergence claim.
+- L3-short, repetition 3: the result is converged and correct, but the answer gives the cause
+  only through the fix ("max iterations raised from 60 to 2000"), which the keyword check for
+  the root cause misses. We keep the automatic grade, fixed before the experiment; counted by
+  hand, 35 of 36 runs succeed.
+
+Every task, answer, grade and transcript is kept in `results/experiment/runs_haiku.tar.gz`
+(`make archive`); the pilot's are in `runs_pilot_haiku.tar.gz`.
 
 ## 7. Known limitations of the tests
 
@@ -122,4 +177,6 @@ results.
   wording could be misjudged, so the transcripts are kept for a manual check.
 - The CFD reference values of the grader come from our own converged runs, not from
   experiments.
+- One model (Claude Haiku 5.5) and three repetitions per task; the MCP server and the Skill
+  are tested together, not separately.
 - The Docker tests need the 1 GB OpenFOAM image and take about 50 s.

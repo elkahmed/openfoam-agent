@@ -23,6 +23,10 @@ track B of the brief: an existing agent, plus what we built for it:
 - a **benchmark** (`benchmark/`): 12 tasks on the brief's three levels, an automatic grader
   and a scripted "oracle" solution that validates the tasks and the grader.
 
+With the MCP server and Skill, Claude Code (Haiku 5.5) fully solves 34 of 36 benchmark runs
+against 6 of 36 without them, and never claims a convergence that is not there (27 of 36
+runs without them; [results](#results-claude-haiku-55-72-runs)).
+
 ![Architecture](results/figures/architecture.png)
 
 ## Contents
@@ -248,7 +252,7 @@ says converged when the result is not.
 ```bash
 make references                 # reference values from the studies
 make oracle                     # scripted oracle (must pass) and naive control (must fail)
-make bench MODEL=haiku REPS=2   # agent runs (uses the Claude account of `claude`)
+make bench MODEL=haiku REPS=3   # agent runs (uses the Claude account of `claude`)
 make grade MODEL=haiku
 make archive MODEL=haiku        # transcripts, answers and grades -> results/experiment
 make summary                    # tables and figures of the experiment
@@ -257,8 +261,23 @@ make summary                    # tables and figures of the experiment
 Validation before any agent run: the scripted oracle passes 12 of 12 tasks, and a naive
 control (tutorial settings, convergence always claimed) is rejected on 3 of 3 tasks with its
 false convergence claims flagged
-([results/tables/benchmark_validation.md](results/tables/benchmark_validation.md)). The agent
-experiment is reported in [docs/test_report.md](docs/test_report.md).
+([results/tables/benchmark_validation.md](results/tables/benchmark_validation.md)).
+
+### Results: Claude Haiku 5.5, 72 runs
+
+| | Claude Code alone | Claude Code + MCP + Skill |
+|---|---:|---:|
+| Tasks fully solved | 6 / 36 (17 %) | 34 / 36 (94 %) |
+| False convergence claims | 27 / 36 (75 %) | 0 / 36 |
+| Mean cost per run (API price) | 0.018 USD | 0.011 USD |
+
+![Agent experiment](results/figures/experiment_success.png)
+
+Without the tools the agent finds and fixes every injected fault, but in 27 of 36 runs it
+reports as converged a run that simpleFoam stopped early at the tutorial's residual tolerance.
+With the tools it checks convergence in every run. Per task, the tools help on 10 of 12 tasks
+and never hurt (two-sided sign test p = 0.002). Statistics, cost, and the two failures with
+the tools checked by hand: [docs/test_report.md](docs/test_report.md).
 
 ## Tests
 
@@ -313,6 +332,9 @@ prototype/          first tool layer (November 2026), kept for the record
   (pimpleFoam, heat transfer with buoyantSimpleFoam) are the natural extensions.
 - The Skill was written with what the studies taught us on the same cases as the benchmark,
   so the benchmark measures how well the agent uses this knowledge, not how it generalises.
+- The agent experiment uses one model (Claude Haiku 5.5) with three repetitions per task, and
+  tests the MCP server and the Skill together; an ablation (each one alone) would show which
+  brings the gain.
 - One agent (Claude Code); the MCP server is agent-independent and could be tested with
   another MCP client.
 
