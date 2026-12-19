@@ -1,0 +1,138 @@
+[
+ {
+  "case": "cavity_Re100_N20",
+  "template": "cavity",
+  "parameters": {
+   "lid_velocity": 1.0,
+   "nu": 0.001,
+   "mesh_cells": 20,
+   "delta_t": 0.004,
+   "end_time": 5.0,
+   "write_interval": 250
+  },
+  "cells": 400,
+  "status": "completed",
+  "time_steps": 1250,
+  "solver_message": null,
+  "last_time": 5.0,
+  "converged": true,
+  "verdict": "CONVERGED: all checks passed",
+  "warnings": [],
+  "checks": {
+   "solver finished cleanly": true,
+   "reached end time": true,
+   "Courant number": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 1.670150540619807e-07,
+  "u_max_abs_error": 0.012698397,
+  "u_rms_error": 0.006065408778073905,
+  "v_max_abs_error": 0.008745633999999974,
+  "v_rms_error": 0.006176702729401572,
+  "centre_speed_over_Ulid": 0.2024365648096969,
+  "wall_time_s": 2.8
+ },
+ {
+  "case": "cavity_Re100_N40",
+  "template": "cavity",
+  "parameters": {
+   "lid_velocity": 1.0,
+   "nu": 0.001,
+   "mesh_cells": 40,
+   "delta_t": 0.002,
+   "end_time": 5.0,
+   "write_interval": 500
+  },
+  "cells": 1600,
+  "status": "completed",
+  "time_steps": 2500,
+  "solver_message": null,
+  "last_time": 5.0,
+  "converged": true,
+  "verdict": "CONVERGED: all checks passed",
+  "warnings": [],
+  "checks": {
+   "solver finished cleanly": true,
+   "reached end time": true,
+   "Courant number": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 0.0,
+  "u_max_abs_error": 0.002689651999999959,
+  "u_rms_error": 0.0011305507886349494,
+  "v_max_abs_error": 0.008540192000000002,
+  "v_rms_error": 0.00427510728409884,
+  "centre_speed_over_Ulid": 0.21302507389292227,
+  "wall_time_s": 3.3
+ },
+ {
+  "case": "cavity_Re100_N80",
+  "template": "cavity",
+  "parameters": {
+   "lid_velocity": 1.0,
+   "nu": 0.001,
+   "mesh_cells": 80,
+   "delta_t": 0.001,
+   "end_time": 5.0,
+   "write_interval": 1000
+  },
+  "cells": 6400,
+  "status": "completed",
+  "time_steps": 5000,
+  "solver_message": null,
+  "last_time": 5.0,
+  "converged": true,
+  "verdict": "CONVERGED: all checks passed",
+  "warnings": [],
+  "checks": {
+   "solver finished cleanly": true,
+   "reached end time": true,
+   "Courant number": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 0.0,
+  "u_max_abs_error": 0.0044404939999999615,
+  "u_rms_error": 0.002056292789283141,
+  "v_max_abs_error": 0.009029061999999977,
+  "v_rms_error": 0.004884387046092649,
+  "centre_speed_over_Ulid": 0.21593084333652407,
+  "wall_time_s": 4.5
+ },
+ {
+  "case": "cavity_Re100_N128",
+  "template": "cavity",
+  "parameters": {
+   "lid_velocity": 1.0,
+   "nu": 0.001,
+   "mesh_cells": 128,
+   "delta_t": 0.000625,
+   "end_time": 5.0,
+   "write_interval": 1600
+  },
+  "cells": 16384,
+  "status": "completed",
+  "time_steps": 8000,
+  "solver_message": null,
+  "last_time": 5.0,
+  "converged": true,
+  "verdict": "CONVERGED: all checks passed",
+  "warnings": [],
+  "checks": {
+   "solver finished cleanly": true,
+   "reached end time": true,
+   "Courant number": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 2.54414167947964e-07,
+  "u_max_abs_error": 0.004821515999999915,
+  "u_rms_error": 0.0023650747160640553,
+  "v_max_abs_error": 0.00914035999999993,
+  "v_rms_error": 0.0049787204427231575,
+  "centre_speed_over_Ulid": 0.21653148060867503,
+  "wall_time_s": 5.7
+ }
+]

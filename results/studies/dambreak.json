@@ -1,0 +1,29 @@
+[
+ {
+  "case": "dambreak_default",
+  "template": "damBreak",
+  "parameters": {},
+  "cells": 2268,
+  "status": "completed",
+  "time_steps": 501,
+  "solver_message": null,
+  "last_time": 1.0,
+  "converged": true,
+  "verdict": "CONVERGED: all checks passed",
+  "warnings": [],
+  "checks": {
+   "solver finished cleanly": true,
+   "reached end time": true,
+   "Courant number": true,
+   "mass conservation": true
+  },
+  "water_initial_m3": 0.0006460986,
+  "water_final_m3": 0.0006321253,
+  "water_left_domain_m3": 1.3971770019616182e-05,
+  "water_volume_change_pct": -2.162719436321332,
+  "water_balance_error_pct": 0.00023680292510080205,
+  "execution_time_s": 11.88,
+  "max_courant": 1.32905,
+  "wall_time_s": 0.2
+ }
+]
