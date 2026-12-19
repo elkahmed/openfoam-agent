@@ -3,6 +3,7 @@
 \small
 \caption{pitzDaily inlet-velocity sweep (k-epsilon, 12 225 cells, residual tolerance 1e-4)}
 \label{tab:velocity_sweep}
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{lrrrrrrr}
 \toprule
 U (m/s) & Re\_h & iterations & x\_r (m) & x\_r / h & C\_p & mass imbalance (\%) & verdict \\
@@ -15,5 +16,6 @@ U (m/s) & Re\_h & iterations & x\_r (m) & x\_r / h & C\_p & mass imbalance (\%) 
 20 & 50 800 & 376 & 0.18 & 7.1 & 0.123 & 1.38e-04 & CONVERGED \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \par\smallskip\footnotesize Re\_h = U h / nu with h = 25.4 mm and nu = 1e-5 m2/s. x\_r: reattachment length (sign change of the wall shear stress on the lower wall).
 \end{table}

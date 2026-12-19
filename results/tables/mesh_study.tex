@@ -3,6 +3,7 @@
 \small
 \caption{Mesh study, pitzDaily at U = 10 m/s (k-epsilon, residual tolerance 1e-4)}
 \label{tab:mesh_study}
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{lrrrrrrrr}
 \toprule
 refinement & cells & iterations & x\_r / h & C\_p & y+ lower wall (mean) & y+ lower wall (max) & verdict & solver time (s) \\
@@ -14,5 +15,6 @@ refinement & cells & iterations & x\_r / h & C\_p & y+ lower wall (mean) & y+ lo
 2 & 48 900 & 5 000 & 6.93 & 0.085 & 5.09 & 11.7 & CONVERGED WITH WARNINGS & 907 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \par\smallskip\footnotesize Mesh refinement: factor on the number of cells in each direction (same grading). x\_r/h: no grid convergence on the three finest meshes (R = 2.31, divergent); spread 1.2 \% over these meshes. C\_p: no grid convergence on the three finest meshes (R = 1.17, divergent); spread 26.8 \% over these meshes. The first-cell y+ falls from about 30 to 5 with refinement: the wall functions change regime, so the meshes do not form an asymptotic sequence.
 \end{table}

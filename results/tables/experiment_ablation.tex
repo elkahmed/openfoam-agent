@@ -3,6 +3,7 @@
 \small
 \caption{What the MCP server and the Skill each bring (haiku)}
 \label{tab:experiment_ablation}
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{llllrlr}
 \toprule
 comparison (A vs B) & measure & runs A & runs B & Fisher p (runs) & tasks where A is better / worse / equal & sign test p (tasks) \\
@@ -19,5 +20,6 @@ MCP server added to the Skill & tasks solved & 40/42 & 22/42 & 9.94e-06 & 8 / 2 
  & false convergence claims & 0/42 & 16/42 & 5.21e-06 & 6 / 0 / 8 & 0.0312 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \par\smallskip\footnotesize Each line compares configuration A with configuration B on the same tasks. Runs: two-sided Fisher exact test on the runs. Tasks: per task, A is better when its rate is higher for the tasks solved, or lower for the false convergence claims; two-sided sign test over the tasks, ties left out (the runs of one task are not independent).
 \end{table}

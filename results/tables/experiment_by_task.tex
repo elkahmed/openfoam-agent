@@ -3,6 +3,7 @@
 \small
 \caption{Agent benchmark per task (haiku)}
 \label{tab:experiment_by_task}
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{lrlrrrrrrrrr}
 \toprule
 task & level & agent & runs & success rate & mean score & false convergence claims & turns & tool calls & solver runs & wall time (s) & cost (USD) \\
@@ -65,5 +66,6 @@ L3-syntax & 3 & Claude Code + MCP & 3 & 1 & 1 & 0 & 23 & 22 & 2 & 86.8 & 0.0118 
 L3-syntax & 3 & Claude Code + MCP + Skill & 3 & 1 & 1 & 0 & 26.3 & 24.3 & 3.33 & 164 & 0.0137 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \par\smallskip\footnotesize Success: every criterion of the task met. Score: fraction of criteria met. False convergence claim: the answer says converged while the result differs from the converged reference by more than 0.5 \%. Cost: API price of the tokens used.
 \end{table}

@@ -3,6 +3,7 @@
 \small
 \caption{Agent benchmark per level (haiku)}
 \label{tab:experiment_by_level}
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{llrrrrrr}
 \toprule
 level & agent & runs & success rate & mean score & false convergence claims & wall time (s) & cost (USD) \\
@@ -25,5 +26,6 @@ all & Claude Code + MCP & 42 & 0.881 & 0.983 & 0 & 202 & 0.00934 \\
 all & Claude Code + MCP + Skill & 42 & 0.952 & 0.994 & 0 & 200 & 0.0108 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \par\smallskip\footnotesize All tasks: 40/42 runs solved with the MCP server and Skill against 12/42 for Claude Code alone (two-sided Fisher exact test p = 1.2e-10); false convergence claims 0/42 against 27/42 (p = 2.6e-11). The runs of one task are not independent, so per task: the MCP server and Skill do better on 10 of 14 tasks, worse on 0 and equally on 4 (two-sided sign test p = 0.002); they give fewer false convergence claims on 9 tasks, more on 0 and as many on 5 (p = 0.0039).
 \end{table}

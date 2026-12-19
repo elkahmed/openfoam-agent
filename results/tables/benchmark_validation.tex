@@ -3,6 +3,7 @@
 \small
 \caption{Validation of the benchmark: scripted oracle and naive control}
 \label{tab:benchmark_validation}
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{lrllrlll}
 \toprule
 task & level & oracle & criteria met & oracle time (s) & naive control & false convergence claim flagged & criteria failed by the naive control \\
@@ -23,5 +24,6 @@ L3-short & 3 & pass & 7/7 & 14.3 & rejected & yes & case1 set up, case1 result c
 L3-syntax & 3 & pass & 6/6 & 22.6 & - & - & - \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \par\smallskip\footnotesize Oracle: scripted solution with the MCP tools (correct settings, residual tolerance 1e-4); every task must pass. Naive control: tutorial settings, trusts the solver's message and always claims convergence; the grader must reject it.
 \end{table}
