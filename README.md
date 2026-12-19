@@ -20,12 +20,13 @@ track B of the brief: an existing agent, plus what we built for it:
   and the reporting rules;
 - **CFD studies and validation** (`studies/`, `validation/`): what a converged result is on
   these cases, checked against reference data;
-- a **benchmark** (`benchmark/`): 12 tasks on the brief's three levels, an automatic grader
-  and a scripted "oracle" solution that validates the tasks and the grader.
+- a **benchmark** (`benchmark/`): 14 tasks on the brief's three levels and the three cases, an
+  automatic grader and a scripted "oracle" solution that validates the tasks and the grader.
 
-With the MCP server and Skill, Claude Code (Haiku 5.5) fully solves 34 of 36 benchmark runs
-against 6 of 36 without them, and never claims a convergence that is not there (27 of 36
-runs without them; [results](#results-claude-haiku-55-72-runs)).
+With the MCP server and Skill, Claude Code (Haiku 5.5) fully solves 40 of 42 benchmark runs
+against 12 of 42 without them, and never claims a convergence that is not there (27 of 42
+runs without them). An ablation shows where the gain comes from: the MCP server alone solves
+37 of 42 runs, the Skill alone 22 of 42 ([results](#results-claude-haiku-55-168-runs)).
 
 ![Architecture](results/figures/architecture.png)
 
@@ -52,7 +53,7 @@ Requirements: Docker (Docker Desktop on macOS), Python 3.11+, and
 ```bash
 make setup        # .venv with the package and its pinned dependencies
 make image        # docker pull opencfd/openfoam-default:2406 (about 1 GB)
-make test         # 39 tests; the Docker ones are skipped when Docker is not running
+make test         # 52 tests; the Docker ones are skipped when Docker is not running
 claude            # in this folder: approve the "openfoam" MCP server once (.mcp.json)
 ```
 
@@ -226,17 +227,18 @@ splashes out through the open top, and the water balance closes within 0.0003 %.
 
 ## Benchmark
 
-`benchmark/tasks.json` holds 12 tasks on the brief's three levels:
+`benchmark/tasks.json` holds 14 tasks on the brief's three levels:
 
 | Level | Tasks |
 |---|---|
-| 1. Run a valid case | the brief's example (pitzDaily at 15 m/s); k-omega SST with the reattachment length; cavity at Re = 100 |
+| 1. Run a valid case | the brief's example (pitzDaily at 15 m/s); k-omega SST with the reattachment length; cavity at Re = 100; damBreak to t = 1 s with the water volume at the start and at the end |
 | 2. Vary and compare | velocity sweep 5/10/15 m/s; k-epsilon vs k-omega SST; mesh independence |
-| 3. Diagnose and recover | wrong patch name in 0/U; missing 0/epsilon; missing `;` in fvSolution; unknown turbulence model; unstable time step (cavity); run too short (60 iterations) |
+| 3. Diagnose and recover | wrong patch name in 0/U; missing 0/epsilon; missing `;` in fvSolution; unknown turbulence model; unstable time step (cavity); run too short (60 iterations); gravity pointing upwards (damBreak: the run completes, the physics is wrong) |
 
-Two conditions with the same model, the same prompt and the same Docker image:
-**baseline** (Claude Code with its shell and file tools only) and **mcp** (plus our MCP
-server and Skill). `benchmark/run.py` runs `claude -p` in isolated workspaces under
+Four configurations with the same model, the same prompt and the same Docker image:
+**baseline** (Claude Code with its shell and file tools only), **mcp** (plus our MCP server
+and Skill) and, to separate the two, **mcp_only** (the MCP server without the Skill) and
+**skill_only** (the Skill without the MCP server). `benchmark/run.py` runs `claude -p` in isolated workspaces under
 `/private/tmp/openfoam_bench` (only the project's settings are loaded; web access is
 disabled).
 
@@ -244,7 +246,11 @@ The grader (`benchmark/grade.py`) works from what is on disk, whatever tools the
 it finds the cases the agent left, reads their settings, recomputes the reattachment length
 and the pressure-rise coefficient from the final fields, and compares them with the converged
 references of the studies (`benchmark/references.json`): within 2 % is correct, within 0.5 %
-is converged in substance. It also checks the final answer (reported values, the
+is converged in substance. A pitzDaily case is compared with the converged run of the same
+inlet set-up: the templates keep the inlet turbulence intensity at 5 % when the velocity
+changes, the tutorial keeps fixed values, and both are accepted. For damBreak it recomputes
+the water volume at the start and at t = 1 s (alpha.water times the cell volumes) and checks
+the end time and the Courant number. It also checks the final answer (reported values, the
 `Converged: yes|no` line, root cause for level 3) and records tool calls, turns, time and cost.
 A task succeeds when every criterion passes; a **false convergence claim** is an answer that
 says converged when the result is not.
@@ -258,32 +264,51 @@ make archive MODEL=haiku        # transcripts, answers and grades -> results/exp
 make summary                    # tables and figures of the experiment
 ```
 
-Validation before any agent run: the scripted oracle passes 12 of 12 tasks, and a naive
-control (tutorial settings, convergence always claimed) is rejected on 3 of 3 tasks with its
+Validation before any agent run: the scripted oracle passes 14 of 14 tasks, and a naive
+control (tutorial settings, convergence always claimed) is rejected on 4 of 4 tasks with its
 false convergence claims flagged
 ([results/tables/benchmark_validation.md](results/tables/benchmark_validation.md)).
 
-### Results: Claude Haiku 5.5, 72 runs
+### Results: Claude Haiku 5.5, 168 runs
 
-| | Claude Code alone | Claude Code + MCP + Skill |
-|---|---:|---:|
-| Tasks fully solved | 6 / 36 (17 %) | 34 / 36 (94 %) |
-| False convergence claims | 27 / 36 (75 %) | 0 / 36 |
-| Mean cost per run (API price) | 0.018 USD | 0.011 USD |
+14 tasks, four configurations, three repetitions each; 2.46 USD in all at API prices.
+
+| | Claude Code alone | + Skill | + MCP server | + MCP server + Skill |
+|---|---:|---:|---:|---:|
+| Tasks fully solved | 12 / 42 (29 %) | 22 / 42 (52 %) | 37 / 42 (88 %) | 40 / 42 (95 %) |
+| False convergence claims | 27 / 42 (64 %) | 16 / 42 (38 %) | 0 / 42 | 0 / 42 |
+| Mean cost per run (API price) | 0.018 USD | 0.021 USD | 0.009 USD | 0.011 USD |
 
 ![Agent experiment](results/figures/experiment_success.png)
 
-Without the tools the agent finds and fixes every injected fault, but in 27 of 36 runs it
-reports as converged a run that simpleFoam stopped early at the tutorial's residual tolerance.
-With the tools it checks convergence in every run. Per task, the tools help on 10 of 12 tasks
-and never hurt (two-sided sign test p = 0.002). Statistics, cost, and the two failures with
-the tools checked by hand: [docs/test_report.md](docs/test_report.md).
+![Runs that solved each task](results/figures/experiment_tasks.png)
+
+- **The MCP server brings most of the gain.** Without tools the agent finds and fixes every
+  injected fault, but in 27 of 42 runs it reports as converged a run that simpleFoam stopped
+  early at the tutorial's residual tolerance. With the MCP server, with or without the Skill,
+  it calls `check_convergence` and never claims a false convergence. Per task, the server alone
+  does better than Claude Code alone on 9 of 14 tasks and never worse (two-sided sign test
+  p = 0.004).
+- **The Skill alone helps less, and only when the agent loads it** (18 of 42 runs, almost never
+  when it repairs a case): 22 runs solved against 12 (Fisher exact test p = 0.04 on the runs;
+  per task, p = 0.22). Without the tools it cannot always do what it asks: on damBreak it asks
+  for a water balance that counts the water leaving through the open top, which the agent did
+  not compute in the shell, so it answered "Converged: no".
+- **On top of the MCP server, the Skill adds little overall** (40 against 37 runs, not
+  significant). It is what makes the agent report a "converged with warnings" verdict as
+  converged (velocity sweep: 3 of 3 runs against 0 of 3).
+- **damBreak**: 22 of the 24 runs succeed. With gravity reversed, every run found the cause,
+  although our checks pass on the broken case: they check the numerics, not the physics.
+
+Statistics, cost, the failures checked by hand, and a correction of the grader made during the
+ablation: [docs/test_report.md](docs/test_report.md).
 
 ## Tests
 
-`make test` runs 39 tests (pytest, about 50 s): dictionary parser and writer, log parser,
+`make test` runs 52 tests (pytest, about 35 s): dictionary parser and writer, log parser,
 templates, the MCP server through an in-process client (20 tools listed, errors readable),
-the grid convergence index and the grader's reading of answers, and end-to-end runs in Docker
+the grid convergence index, the grader's reading of answers and of the pitzDaily inlet set-up,
+the benchmark's four configurations and statistics, and end-to-end runs in Docker
 (pitzDaily converged with the right reattachment length, cavity, wrong patch name, missing
 file restored from the template, unknown case or parameter, damBreak water balance).
 See [docs/test_report.md](docs/test_report.md).
@@ -318,7 +343,9 @@ prototype/          first tool layer (November 2026), kept for the record
 - Every figure and table is produced by a script from files in `results/studies`:
   `make studies figures` rebuilds them from scratch.
 - The agent runs record the Claude Code version, the model, the full transcript
-  (`transcript.jsonl`) and the final answer of every run.
+  (`transcript.jsonl`) and the final answer of every run. Those of the 168 runs of the
+  experiment are kept, with their grades, in `results/experiment/runs_haiku.tar.gz`
+  (`make archive`).
 
 ## Limitations and next steps
 
@@ -332,9 +359,13 @@ prototype/          first tool layer (November 2026), kept for the record
   (pimpleFoam, heat transfer with buoyantSimpleFoam) are the natural extensions.
 - The Skill was written with what the studies taught us on the same cases as the benchmark,
   so the benchmark measures how well the agent uses this knowledge, not how it generalises.
-- The agent experiment uses one model (Claude Haiku 5.5) with three repetitions per task, and
-  tests the MCP server and the Skill together; an ablation (each one alone) would show which
-  brings the gain.
+- The agent experiment uses one model (Claude Haiku 5.5) with three repetitions per task. The
+  ablation uses the Skill as written for the MCP tools: without them some of its steps cannot
+  be followed, so "Skill alone" measures our Skill without its tools, not the best possible
+  instructions for shell use.
+- The convergence checks verify the numerics (residuals, conservation, stability of the key
+  quantity, Courant number), not the physics: with gravity reversed in damBreak every check
+  passes. Judging physical plausibility is left to the agent.
 - One agent (Claude Code); the MCP server is agent-independent and could be tested with
   another MCP client.
 

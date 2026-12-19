@@ -1,8 +1,9 @@
 """Isolated workspaces for benchmark runs: one folder per (condition, task, repetition).
 
-Both conditions get the same prompt, the same Docker image and the same starting files.
-The "mcp" condition also gets the openfoam MCP server and the openfoam-cfd Skill; the
-"baseline" condition has only Claude Code's built-in tools (shell, file editing).
+Every condition gets the same prompt, the same Docker image and the same starting files.
+"baseline" has only Claude Code's built-in tools (shell, file editing); "mcp" adds the
+openfoam MCP server and the openfoam-cfd Skill. The ablation separates the two:
+"mcp_only" has the MCP server without the Skill, "skill_only" the Skill without the server.
 """
 from __future__ import annotations
 
@@ -15,7 +16,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = json.loads((ROOT / "benchmark" / "tasks.json").read_text())
 PYTHON = str(ROOT / ".venv" / "bin" / "python")
-CONDITIONS = ("baseline", "mcp")
+CONDITIONS = ("baseline", "mcp", "mcp_only", "skill_only")
+WITH_MCP = ("mcp", "mcp_only")
+WITH_SKILL = ("mcp", "skill_only")
 
 
 def get_task(task_id: str) -> dict:
@@ -54,16 +57,17 @@ def prepare(task: dict, condition: str, workdir: Path) -> Path:
     setup = task.get("setup")
     if setup:
         inject(setup, runs)
-    if condition == "mcp":
+    if condition in WITH_MCP:
         cfg = {"mcpServers": {"openfoam": {
             "type": "stdio", "command": PYTHON, "args": ["-m", "openfoam_agent.server"],
             "env": {"OPENFOAM_AGENT_RUNS": str(runs), "PYTHONPATH": str(ROOT)}}}}
         (workdir / "mcp.json").write_text(json.dumps(cfg, indent=1))
+    else:
+        (workdir / "mcp.json").write_text(json.dumps({"mcpServers": {}}))
+    if condition in WITH_SKILL:
         skill = workdir / ".claude" / "skills" / "openfoam-cfd"
         skill.mkdir(parents=True)
         shutil.copy(ROOT / ".claude" / "skills" / "openfoam-cfd" / "SKILL.md", skill / "SKILL.md")
-    else:
-        (workdir / "mcp.json").write_text(json.dumps({"mcpServers": {}}))
     (workdir / "task.json").write_text(json.dumps({"task": task, "condition": condition}, indent=1))
     return workdir
 

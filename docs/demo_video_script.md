@@ -69,10 +69,13 @@ patch" before any run; the agent applies one fix, runs once, and checks converge
 
 - Show `results/figures/experiment_success.png` and the table `results/tables/experiment_by_level.md`:
   same model, same prompts, with and without the MCP server and Skill.
-- Say what changed: 34 of 36 runs solved with the tools against 6 of 36 without; no false
-  convergence claim with the tools against 27 of 36 without. Without the tools the agent fixes
+- Say what changed: 40 of 42 runs solved with the tools against 12 of 42 without; no false
+  convergence claim with the tools against 27 of 42 without. Without the tools the agent fixes
   every fault but takes simpleFoam's "SIMPLE solution converged" message, reached with the
   tutorial's tolerance, as convergence: completion is not convergence.
+- Show `results/figures/experiment_tasks.png` for the ablation: the MCP server alone solves 37
+  of 42 runs with no false convergence claim, the Skill alone 22 of 42. The checks in the tools
+  matter more than the instructions.
 
 ## 4:40 - 5:00 Limits and next steps
 

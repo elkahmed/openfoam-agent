@@ -64,6 +64,24 @@
    "x_r_over_h": 6.933,
    "cp": 0.08502544000000001,
    "case": "pitz_U10_kEpsilon_m2_tol0.0001"
+  },
+  "U5_kEpsilon_cells12225_tutorial_inlet": {
+   "x_r_over_h": 6.467,
+   "cp": 0.0709204,
+   "case": "ref_pitz_U5_tutorial_inlet",
+   "verdict": "CONVERGED: all checks passed",
+   "residual_tolerance": 1e-05,
+   "iterations": 1642,
+   "inlet_turbulence": "tutorial"
+  },
+  "U15_kEpsilon_cells12225_tutorial_inlet": {
+   "x_r_over_h": 7.187,
+   "cp": 0.11816977777777778,
+   "case": "ref_pitz_U15_tutorial_inlet",
+   "verdict": "CONVERGED: all checks passed",
+   "residual_tolerance": 1e-05,
+   "iterations": 2456,
+   "inlet_turbulence": "tutorial"
   }
  },
  "cavity": {
@@ -83,5 +101,16 @@
    "tolerance": 0.05
   }
  },
- "source": "results/studies (converged runs)"
+ "source": "results/studies (converged runs)",
+ "damBreak": {
+  "tutorial": {
+   "case": "dambreak_default",
+   "end_time": 1.0,
+   "water_initial_m3": 0.0006460998000000001,
+   "water_final_m3": 0.0006321269884219467,
+   "max_courant": 1.32905,
+   "water_left_domain_m3": 1.3971770019616182e-05,
+   "note": "tutorial settings (maxCo 1); the volumes are alpha.water times the cell volumes"
+  }
+ }
 }

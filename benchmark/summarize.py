@@ -21,8 +21,18 @@ from openfoam_agent import plotting as pl
 ROOT = Path(__file__).resolve().parents[1]
 FIG = ROOT / "results" / "figures"
 OUT = ROOT / "results" / "experiment"
-LABEL = {"baseline": "Claude Code alone", "mcp": "Claude Code + MCP + Skill", "oracle": "scripted oracle"}
-COLOR = {"mcp": pl.SERIES[0], "baseline": "#9c9c9c", "oracle": pl.SERIES[2]}
+LABEL = {"baseline": "Claude Code alone", "skill_only": "Claude Code + Skill",
+         "mcp_only": "Claude Code + MCP", "mcp": "Claude Code + MCP + Skill",
+         "oracle": "scripted oracle"}
+COLOR = {"baseline": "#9c9c9c", "skill_only": pl.SERIES[1], "mcp_only": pl.SERIES[2],
+         "mcp": pl.SERIES[0], "oracle": pl.SERIES[3]}
+ORDER = ("baseline", "skill_only", "mcp_only", "mcp", "oracle")
+#: (A, B, what A vs B measures): the main comparison, then the ablation
+COMPARISONS = (("mcp", "baseline", "MCP server and Skill vs Claude Code alone"),
+               ("mcp_only", "baseline", "MCP server alone vs Claude Code alone"),
+               ("skill_only", "baseline", "Skill alone vs Claude Code alone"),
+               ("mcp", "mcp_only", "Skill added to the MCP server"),
+               ("mcp", "skill_only", "MCP server added to the Skill"))
 plt = pl.plt
 
 
@@ -54,6 +64,31 @@ def mean(xs):
     return st.mean(xs) if xs else None
 
 
+def compare(grades: list[dict], a: str, b: str) -> dict:
+    """Condition A against condition B on the tasks both ran, for the success and for the false
+    convergence claims (fewer is better): runs (two-sided Fisher exact test) and tasks
+    (two-sided sign test, since the runs of one task are not independent)."""
+    tasks = sorted({g["task"] for g in grades if g["condition"] == a} &
+                   {g["task"] for g in grades if g["condition"] == b})
+    out: dict = {"tasks": len(tasks)}
+    for key, sign, name in (("success", 1, "tasks_better_worse_equal"),
+                            ("false_convergence_claim", -1, "tasks_fewer_more_equal")):
+        runs = {}
+        for c in (a, b):
+            gs = [g for g in grades if g["condition"] == c and g["task"] in tasks]
+            k = sum(bool(g[key]) for g in gs)
+            runs[c] = [k, len(gs) - k]
+        per_task = [0, 0, 0]
+        for tid in tasks:
+            r = {c: mean([float(bool(g[key])) for g in grades
+                          if g["task"] == tid and g["condition"] == c]) for c in (a, b)}
+            d = sign * (r[a] - r[b])
+            per_task[0 if d > 0 else 1 if d < 0 else 2] += 1
+        out[key] = {a: runs[a], b: runs[b], "fisher_p": fisher_exact(*runs[a], *runs[b]),
+                    name: per_task, "sign_test_p": sign_test(per_task[0], per_task[1])}
+    return out
+
+
 def validation(grades: list[dict]) -> None:
     """Table of the benchmark validation: the scripted oracle must pass every task, the naive
     control (tutorial settings, convergence always claimed) must be rejected."""
@@ -81,23 +116,7 @@ def validation(grades: list[dict]) -> None:
     print((ROOT / "results" / "tables" / "benchmark_validation.md").read_text())
 
 
-def main(argv=None) -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("paths", nargs="+", type=Path)
-    ap.add_argument("--validation", action="store_true",
-                    help="oracle and naive runs (benchmark.oracle): write the validation table")
-    args = ap.parse_args(argv)
-    grades = [json.loads(p.read_text()) for root in args.paths for p in sorted(root.rglob("grade.json"))]
-    if not grades:
-        raise SystemExit("no grade.json found: run benchmark.grade first")
-    OUT.mkdir(parents=True, exist_ok=True)
-    if args.validation:
-        validation(grades)
-        return
-    (OUT / "grades.json").write_text(json.dumps(grades, indent=1, default=str))
-    models = sorted({g["model"] for g in grades if g.get("model")})
-    conds = [c for c in ("baseline", "mcp", "oracle") if any(g["condition"] == c for g in grades)]
-    tasks = sorted({(g["level"], g["task"]) for g in grades})
+def tables(grades: list[dict], conds: list[str], tasks: list, models: list[str]) -> list:
     rows = []
     for lvl, tid in tasks:
         for c in conds:
@@ -128,56 +147,63 @@ def main(argv=None) -> None:
                               sum(g["false_convergence_claim"] for g in gs),
                               mean([g.get("wall_time_s") for g in gs]),
                               mean([g.get("cost_usd") for g in gs])])
+    comps = [(a, b, what, compare(grades, a, b)) for a, b, what in COMPARISONS
+             if a in conds and b in conds]
     notes = None
-    if "baseline" in conds and "mcp" in conds:
-        def counts(c, key):
-            gs = [g for g in grades if g["condition"] == c]
-            k = sum(bool(g[key]) for g in gs)
-            return k, len(gs) - k
-        sb, sm = counts("baseline", "success"), counts("mcp", "success")
-        fb, fm = counts("baseline", "false_convergence_claim"), counts("mcp", "false_convergence_claim")
-        def per_task(key, sign):
-            """Tasks where the MCP condition does better (sign * rate difference > 0), worse, equally."""
-            out = [0, 0, 0]
-            for _, tid in tasks:
-                r = {c: mean([float(bool(g[key])) for g in grades
-                              if g["task"] == tid and g["condition"] == c]) for c in ("mcp", "baseline")}
-                if None in r.values():
-                    continue
-                d = sign * (r["mcp"] - r["baseline"])
-                out[0 if d > 0 else 1 if d < 0 else 2] += 1
-            return out
-        tb, tf = per_task("success", 1), per_task("false_convergence_claim", -1)
-        notes = (f"All tasks: {sm[0]}/{sum(sm)} runs solved with the MCP server and Skill against "
-                 f"{sb[0]}/{sum(sb)} without (two-sided Fisher exact test p = "
-                 f"{fisher_exact(sm[0], sm[1], sb[0], sb[1]):.2g}); false convergence claims "
-                 f"{fm[0]}/{sum(fm)} against {fb[0]}/{sum(fb)} "
-                 f"(p = {fisher_exact(fm[0], fm[1], fb[0], fb[1]):.2g}). The runs of one task are "
-                 f"not independent, so per task: the MCP server and Skill do better on {tb[0]} of "
-                 f"{sum(tb)} tasks, worse on {tb[1]} and equally on {tb[2]} (two-sided sign test "
-                 f"p = {sign_test(tb[0], tb[1]):.2g}); they give fewer false convergence claims on "
-                 f"{tf[0]} tasks, more on {tf[1]} and as many on {tf[2]} "
-                 f"(p = {sign_test(tf[0], tf[1]):.2g}).")
-        (OUT / "tests.json").write_text(json.dumps({
-            "success": {"mcp": sm, "baseline": sb, "fisher_p": fisher_exact(sm[0], sm[1], sb[0], sb[1]),
-                        "tasks_better_worse_equal": tb, "sign_test_p": sign_test(tb[0], tb[1])},
-            "false_convergence_claim": {"mcp": fm, "baseline": fb,
-                                        "fisher_p": fisher_exact(fm[0], fm[1], fb[0], fb[1]),
-                                        "tasks_fewer_more_equal": tf,
-                                        "sign_test_p": sign_test(tf[0], tf[1])}},
-            indent=1))
+    if comps and comps[0][:2] == ("mcp", "baseline"):
+        t = comps[0][3]
+        s, f = t["success"], t["false_convergence_claim"]
+        tb, tf = s["tasks_better_worse_equal"], f["tasks_fewer_more_equal"]
+        notes = (f"All tasks: {s['mcp'][0]}/{sum(s['mcp'])} runs solved with the MCP server and "
+                 f"Skill against {s['baseline'][0]}/{sum(s['baseline'])} for Claude Code alone "
+                 f"(two-sided Fisher exact test p = {s['fisher_p']:.2g}); false convergence claims "
+                 f"{f['mcp'][0]}/{sum(f['mcp'])} against {f['baseline'][0]}/{sum(f['baseline'])} "
+                 f"(p = {f['fisher_p']:.2g}). The runs of one task are not independent, so per "
+                 f"task: the MCP server and Skill do better on {tb[0]} of {t['tasks']} tasks, worse "
+                 f"on {tb[1]} and equally on {tb[2]} (two-sided sign test p = "
+                 f"{s['sign_test_p']:.2g}); they give fewer false convergence claims on {tf[0]} "
+                 f"tasks, more on {tf[1]} and as many on {tf[2]} (p = {f['sign_test_p']:.2g}).")
+    if comps:
+        (OUT / "tests.json").write_text(json.dumps(
+            {"comparisons": [{"a": a, "b": b, "what": what, **t} for a, b, what, t in comps],
+             **({"success": comps[0][3]["success"],
+                 "false_convergence_claim": comps[0][3]["false_convergence_claim"]}
+                if comps[0][:2] == ("mcp", "baseline") else {})}, indent=1))
     write_table("experiment_by_level",
                 ["level", "agent", "runs", "success rate", "mean score", "false convergence claims",
                  "wall time (s)", "cost (USD)"], lrows,
                 f"Agent benchmark per level ({', '.join(models)})", notes)
+    if len(comps) > 1:
+        arows = []
+        for a, b, what, t in comps:
+            for key, measure, name in (("success", "tasks solved", "tasks_better_worse_equal"),
+                                       ("false_convergence_claim", "false convergence claims",
+                                        "tasks_fewer_more_equal")):
+                r = t[key]
+                arows.append([what if key == "success" else "", measure,
+                              f"{r[a][0]}/{sum(r[a])}", f"{r[b][0]}/{sum(r[b])}", r["fisher_p"],
+                              " / ".join(str(n) for n in r[name]), r["sign_test_p"]])
+        write_table("experiment_ablation",
+                    ["comparison (A vs B)", "measure", "runs A", "runs B", "Fisher p (runs)",
+                     "tasks where A is better / worse / equal", "sign test p (tasks)"], arows,
+                    f"What the MCP server and the Skill each bring ({', '.join(models)})",
+                    "Each line compares configuration A with configuration B on the same tasks. "
+                    "Runs: two-sided Fisher exact test on the runs. Tasks: per task, A is better "
+                    "when its rate is higher for the tasks solved, or lower for the false "
+                    "convergence claims; two-sided sign test over the tasks, ties left out (the "
+                    "runs of one task are not independent).")
+    return comps
+
+
+def figures(grades: list[dict], conds: list[str], tasks: list) -> None:
     # success rate and false convergence claims per level: two panels, grouped bars
-    levels = [r[0] for r in lrows if r[1] == LABEL[conds[0]]]
-    names = {"L1": "Level 1:\nrun a case", "L2": "Level 2:\nvary and\ncompare",
-             "L3": "Level 3:\ndiagnose\nand recover", "all": "All tasks"}
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0), sharey=True)
+    levels = [f"L{lv}" for lv in sorted({t[0] for t in tasks})] + ["all"]
+    names = {"L1": "Level 1:\nrun a case", "L2": "Level 2:\nvary and compare",
+             "L3": "Level 3:\ndiagnose and recover", "all": "All tasks\n"}
+    fig, axes = plt.subplots(2, 1, figsize=(7.2, 5.2), sharex=True)
     width = 0.8 / len(conds)
     x = np.arange(len(levels))
-    for ax, key, title in ((axes[0], "success", "Tasks fully solved"),
+    for ax, key, title in ((axes[0], "success", "Runs that solved the task"),
                            (axes[1], "false_convergence_claim", "Runs claiming a false convergence")):
         for i, c in enumerate(conds):
             vals = []
@@ -189,33 +215,91 @@ def main(argv=None) -> None:
                    label=LABEL[c] if key == "success" else None)
             for px, v in zip(pos, vals):
                 ax.annotate(f"{v:.0f} %", (px, v), xytext=(0, 2), textcoords="offset points",
-                            ha="center", fontsize=7.5, color=pl.INK)
-        ax.set_xticks(x, [names.get(lv, lv) for lv in levels], fontsize=7.5)
-        ax.set_ylim(0, 112)
+                            ha="center", fontsize=7, color=pl.INK)
+        ax.set_ylim(0, 115)
         ax.set_title(title + " (%)", loc="left")
         ax.grid(axis="x", visible=False)
-    fig.legend(loc="upper left", ncol=len(conds), bbox_to_anchor=(0.01, 1.0), frameon=False)
-    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    axes[1].set_xticks(x, [names.get(lv, lv) for lv in levels], fontsize=8)
+    fig.legend(loc="upper left", ncol=len(conds), bbox_to_anchor=(0.01, 1.0), frameon=False,
+               fontsize=8)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
     pl.save(fig, FIG / "experiment_success")
     # per-task score, dot plot
-    fig, ax = plt.subplots(figsize=(6.4, 3.6))
     ids = [t[1] for t in tasks]
+    fig, ax = plt.subplots(figsize=(6.4, 0.5 * len(ids) + 1.2))
+    sp = 0.8 / len(conds)
     for i, c in enumerate(conds):
         for j, tid in enumerate(ids):
             gs = sorted([g for g in grades if g["task"] == tid and g["condition"] == c],
                         key=lambda g: g.get("rep") or 0)
             for k, g in enumerate(gs):
-                y = len(ids) - 1 - j + (i - (len(conds) - 1) / 2) * 0.3 + (k - (len(gs) - 1) / 2) * 0.08
-                ax.plot([g["score"]], [y], "o", color=COLOR[c], ms=5, alpha=0.9,
+                y = len(ids) - 1 - j + (i - (len(conds) - 1) / 2) * sp + (k - (len(gs) - 1) / 2) * sp / 4
+                ax.plot([g["score"]], [y], "o", color=COLOR[c], ms=4.5, alpha=0.9,
                         label=LABEL[c] if (j == 0 and k == 0) else None)
     ax.set_yticks(range(len(ids)), ids[::-1])
     ax.set_xlim(-0.05, 1.05)
     ax.set_xlabel("Score (fraction of the task's criteria met), one dot per run")
     ax.grid(axis="y", visible=False)
-    ax.legend(loc="lower left", ncol=len(conds), bbox_to_anchor=(0, 1.0))
+    ax.legend(loc="lower left", ncol=2 if len(conds) > 2 else len(conds), bbox_to_anchor=(0, 1.0))
     fig.tight_layout()
     pl.save(fig, FIG / "experiment_scores")
+    if len(conds) < 3:
+        return
+    # runs that solved each task, per configuration: one cell per task and configuration
+    M = np.full((len(ids), len(conds)), np.nan)
+    fig, ax = plt.subplots(figsize=(1.4 + 1.3 * len(conds), 0.3 * len(ids) + 1.1))
+    for j, tid in enumerate(ids):
+        for i, c in enumerate(conds):
+            gs = [g for g in grades if g["task"] == tid and g["condition"] == c]
+            if not gs:
+                continue
+            k = sum(bool(g["success"]) for g in gs)
+            M[j, i] = k / len(gs)
+            ax.text(i + 0.5, j + 0.5, f"{k}/{len(gs)}", ha="center", va="center", fontsize=8,
+                    color="white" if M[j, i] > 0.5 else pl.INK)
+    ax.pcolormesh(np.ma.masked_invalid(M), cmap=pl.SEQUENTIAL, vmin=0, vmax=1,
+                  edgecolors=pl.SURFACE, linewidth=2)
+    lv = [t[0] for t in tasks]
+    for j in range(1, len(ids)):
+        if lv[j] != lv[j - 1]:
+            ax.axhline(j, color=pl.SURFACE, linewidth=8)
+    ax.set_xlim(0, len(conds))
+    ax.set_ylim(len(ids), 0)
+    ax.set_xticks(np.arange(len(conds)) + 0.5, [LABEL[c].replace("Claude Code ", "Claude Code\n", 1) for c in conds],
+                  fontsize=8)
+    ax.xaxis.tick_top()
+    ax.set_yticks(np.arange(len(ids)) + 0.5, ids, fontsize=8)
+    ax.tick_params(length=0)
+    ax.grid(False)
+    for side in ax.spines.values():
+        side.set_visible(False)
+    ax.set_title("Runs that solved each task", loc="left", pad=28)
+    fig.tight_layout()
+    pl.save(fig, FIG / "experiment_tasks")
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("paths", nargs="+", type=Path)
+    ap.add_argument("--validation", action="store_true",
+                    help="oracle and naive runs (benchmark.oracle): write the validation table")
+    args = ap.parse_args(argv)
+    grades = [json.loads(p.read_text()) for root in args.paths for p in sorted(root.rglob("grade.json"))]
+    if not grades:
+        raise SystemExit("no grade.json found: run benchmark.grade first")
+    OUT.mkdir(parents=True, exist_ok=True)
+    if args.validation:
+        validation(grades)
+        return
+    (OUT / "grades.json").write_text(json.dumps(grades, indent=1, default=str))
+    models = sorted({g["model"] for g in grades if g.get("model")})
+    conds = [c for c in ORDER if any(g["condition"] == c for g in grades)]
+    tasks = sorted({(g["level"], g["task"]) for g in grades})
+    comps = tables(grades, conds, tasks, models)
+    figures(grades, conds, tasks)
     print((ROOT / "results" / "tables" / "experiment_by_level.md").read_text())
+    if len(comps) > 1:
+        print((ROOT / "results" / "tables" / "experiment_ablation.md").read_text())
 
 
 if __name__ == "__main__":

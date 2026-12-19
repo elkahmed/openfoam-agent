@@ -1,0 +1,11 @@
+comparison (A vs B),measure,runs A,runs B,Fisher p (runs),tasks where A is better / worse / equal,sign test p (tasks)
+MCP server and Skill vs Claude Code alone,tasks solved,40/42,12/42,1.2426264057708068e-10,10 / 0 / 4,0.001953125
+,false convergence claims,0/42,27/42,2.6276542607353894e-11,9 / 0 / 5,0.00390625
+MCP server alone vs Claude Code alone,tasks solved,37/42,12/42,3.756286177441508e-08,9 / 0 / 5,0.00390625
+,false convergence claims,0/42,27/42,2.6276542607353894e-11,9 / 0 / 5,0.00390625
+Skill alone vs Claude Code alone,tasks solved,22/42,12/42,0.04470669478134933,5 / 1 / 8,0.21875
+,false convergence claims,16/42,27/42,0.028455038993194074,5 / 0 / 9,0.0625
+Skill added to the MCP server,tasks solved,40/42,37/42,0.43261089364490307,2 / 1 / 11,1.0
+,false convergence claims,0/42,0/42,1.0,0 / 0 / 14,1.0
+MCP server added to the Skill,tasks solved,40/42,22/42,9.93628851569509e-06,8 / 2 / 4,0.109375
+,false convergence claims,0/42,16/42,5.2139050362806595e-06,6 / 0 / 8,0.03125
