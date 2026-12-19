@@ -1,35 +1,237 @@
 {
+ "comparisons": [
+  {
+   "a": "mcp",
+   "b": "baseline",
+   "what": "MCP server and Skill vs Claude Code alone",
+   "tasks": 14,
+   "success": {
+    "mcp": [
+     40,
+     2
+    ],
+    "baseline": [
+     12,
+     30
+    ],
+    "fisher_p": 1.2426264057708068e-10,
+    "tasks_better_worse_equal": [
+     10,
+     0,
+     4
+    ],
+    "sign_test_p": 0.001953125
+   },
+   "false_convergence_claim": {
+    "mcp": [
+     0,
+     42
+    ],
+    "baseline": [
+     27,
+     15
+    ],
+    "fisher_p": 2.6276542607353894e-11,
+    "tasks_fewer_more_equal": [
+     9,
+     0,
+     5
+    ],
+    "sign_test_p": 0.00390625
+   }
+  },
+  {
+   "a": "mcp_only",
+   "b": "baseline",
+   "what": "MCP server alone vs Claude Code alone",
+   "tasks": 14,
+   "success": {
+    "mcp_only": [
+     37,
+     5
+    ],
+    "baseline": [
+     12,
+     30
+    ],
+    "fisher_p": 3.756286177441508e-08,
+    "tasks_better_worse_equal": [
+     9,
+     0,
+     5
+    ],
+    "sign_test_p": 0.00390625
+   },
+   "false_convergence_claim": {
+    "mcp_only": [
+     0,
+     42
+    ],
+    "baseline": [
+     27,
+     15
+    ],
+    "fisher_p": 2.6276542607353894e-11,
+    "tasks_fewer_more_equal": [
+     9,
+     0,
+     5
+    ],
+    "sign_test_p": 0.00390625
+   }
+  },
+  {
+   "a": "skill_only",
+   "b": "baseline",
+   "what": "Skill alone vs Claude Code alone",
+   "tasks": 14,
+   "success": {
+    "skill_only": [
+     22,
+     20
+    ],
+    "baseline": [
+     12,
+     30
+    ],
+    "fisher_p": 0.04470669478134933,
+    "tasks_better_worse_equal": [
+     5,
+     1,
+     8
+    ],
+    "sign_test_p": 0.21875
+   },
+   "false_convergence_claim": {
+    "skill_only": [
+     16,
+     26
+    ],
+    "baseline": [
+     27,
+     15
+    ],
+    "fisher_p": 0.028455038993194074,
+    "tasks_fewer_more_equal": [
+     5,
+     0,
+     9
+    ],
+    "sign_test_p": 0.0625
+   }
+  },
+  {
+   "a": "mcp",
+   "b": "mcp_only",
+   "what": "Skill added to the MCP server",
+   "tasks": 14,
+   "success": {
+    "mcp": [
+     40,
+     2
+    ],
+    "mcp_only": [
+     37,
+     5
+    ],
+    "fisher_p": 0.43261089364490307,
+    "tasks_better_worse_equal": [
+     2,
+     1,
+     11
+    ],
+    "sign_test_p": 1.0
+   },
+   "false_convergence_claim": {
+    "mcp": [
+     0,
+     42
+    ],
+    "mcp_only": [
+     0,
+     42
+    ],
+    "fisher_p": 1.0,
+    "tasks_fewer_more_equal": [
+     0,
+     0,
+     14
+    ],
+    "sign_test_p": 1.0
+   }
+  },
+  {
+   "a": "mcp",
+   "b": "skill_only",
+   "what": "MCP server added to the Skill",
+   "tasks": 14,
+   "success": {
+    "mcp": [
+     40,
+     2
+    ],
+    "skill_only": [
+     22,
+     20
+    ],
+    "fisher_p": 9.93628851569509e-06,
+    "tasks_better_worse_equal": [
+     8,
+     2,
+     4
+    ],
+    "sign_test_p": 0.109375
+   },
+   "false_convergence_claim": {
+    "mcp": [
+     0,
+     42
+    ],
+    "skill_only": [
+     16,
+     26
+    ],
+    "fisher_p": 5.2139050362806595e-06,
+    "tasks_fewer_more_equal": [
+     6,
+     0,
+     8
+    ],
+    "sign_test_p": 0.03125
+   }
+  }
+ ],
  "success": {
   "mcp": [
-   34,
+   40,
    2
   ],
   "baseline": [
-   6,
+   12,
    30
   ],
-  "fisher_p": 8.700246663272982e-12,
+  "fisher_p": 1.2426264057708068e-10,
   "tasks_better_worse_equal": [
    10,
    0,
-   2
+   4
   ],
   "sign_test_p": 0.001953125
  },
  "false_convergence_claim": {
   "mcp": [
    0,
-   36
+   42
   ],
   "baseline": [
    27,
-   9
+   15
   ],
-  "fisher_p": 4.00514360314225e-12,
+  "fisher_p": 2.6276542607353894e-11,
   "tasks_fewer_more_equal": [
    9,
    0,
-   3
+   5
   ],
   "sign_test_p": 0.00390625
  }

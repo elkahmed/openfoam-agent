@@ -16,8 +16,8 @@ benchmark itself (scripted oracle and naive control). The agent experiment comes
 
 ## 2. Automated tests
 
-`make test` (pytest): **39 passed in 50.7 s** (2026-12-19). The 6 Docker tests are skipped
-automatically when Docker is not running (`make test-fast`: 33 tests, 3 s).
+`make test` (pytest): **52 passed in 33.9 s** (2026-12-19). The 6 Docker tests are skipped
+automatically when Docker is not running (`make test-fast`: 46 tests, 2 s).
 
 | File | Tests | What is verified |
 |---|---:|---|
@@ -26,9 +26,10 @@ automatically when Docker is not running (`make test-fast`: 33 tests, 3 s).
 | `test_templates.py` | 8 | the three templates; out-of-range or wrong-type values are rejected with a message; derived Reynolds number and inlet turbulence |
 | `test_server.py` | 2 | MCP server through an in-process client: the 20 tools are listed with descriptions; tool errors reach the client with their message (not "Error executing tool") |
 | `test_studies_and_grader.py` | 9 | grid convergence index (recovers order 2 and the exact value on a manufactured sequence; refuses divergent sequences); the grader's reading of the final answer (convergence line, wording, reported values in h, m or mm) |
+| `test_benchmark.py` | 13 | benchmark harness: the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`) |
 | `test_integration.py` (Docker) | 6 | end-to-end runs: cavity (mesh, solve, checks, figures); pitzDaily at 10 m/s (verdict CONVERGED, x_r / h within 2 % of 7.02, field figures, report); wrong patch name found before running; missing 0/epsilon found and restored; unknown case and out-of-range parameter; damBreak water balance with the water that leaves through the top |
 
-Slowest tests: pitzDaily end-to-end 28.3 s, damBreak 11.3 s, cavity 6.7 s.
+Slowest tests: pitzDaily end-to-end 19.8 s, damBreak 6.9 s, cavity 4.5 s.
 
 ## 3. The convergence checks on the study runs
 
@@ -68,22 +69,28 @@ Before any agent run, two scripted solutions were graded (`make oracle`,
 | Task | Level | Oracle | Criteria met | Oracle time (s) | Naive control | Criteria failed by the naive control |
 |---|---:|---|---|---:|---|---|
 | L1-brief | 1 | pass | 6/6 | 26 | rejected | convergence claim (false) |
-| L1-cavity | 1 | pass | 5/5 | 5 | rejected | convergence claim (false: not yet steady at 0.5 s) |
-| L1-sst | 1 | pass | 5/5 | 227 | - | - |
-| L2-mesh | 2 | pass | 9/9 | 706 | - | - |
-| L2-models | 2 | pass | 8/8 | 239 | - | - |
-| L2-sweep | 2 | pass | 10/10 | 249 | - | - |
-| L3-courant | 3 | pass | 5/5 | 3 | - | - |
-| L3-missing | 3 | pass | 5/5 | 23 | - | - |
-| L3-model | 3 | pass | 5/5 | 27 | - | - |
-| L3-patch | 3 | pass | 5/5 | 24 | - | - |
-| L3-short | 3 | pass | 6/6 | 14 | rejected | case set up, result correct, convergence claim, reattachment reported, root cause named |
-| L3-syntax | 3 | pass | 5/5 | 23 | - | - |
+| L1-cavity | 1 | pass | 6/6 | 5 | rejected | result converged, convergence claim (false: not yet steady at 0.5 s) |
+| L1-dambreak | 1 | pass | 6/6 | 15 | - | - |
+| L1-sst | 1 | pass | 6/6 | 227 | - | - |
+| L2-mesh | 2 | pass | 10/10 | 706 | - | - |
+| L2-models | 2 | pass | 9/9 | 239 | - | - |
+| L2-sweep | 2 | pass | 11/11 | 249 | - | - |
+| L3-courant | 3 | pass | 6/6 | 3 | - | - |
+| L3-dambreak | 3 | pass | 6/6 | 14 | rejected | result correct (43 % of the water leaves through the top), result converged, convergence claim, root cause named |
+| L3-missing | 3 | pass | 6/6 | 23 | - | - |
+| L3-model | 3 | pass | 6/6 | 27 | - | - |
+| L3-patch | 3 | pass | 6/6 | 24 | - | - |
+| L3-short | 3 | pass | 7/7 | 14 | rejected | case set up, result correct, result converged, convergence claim, reattachment reported, root cause named |
+| L3-syntax | 3 | pass | 6/6 | 23 | - | - |
 
-Result: the oracle passes 12 of 12 tasks; the naive control is rejected on 3 of 3 tasks, each
+Result: the oracle passes 14 of 14 tasks; the naive control is rejected on 4 of 4 tasks, each
 time with a false convergence claim flagged. On L1-brief the naive answer gives values within
 2 % of the reference (so "correct"), but they still change by more than 0.5 % if the run goes
-on: only the convergence criterion separates it from the oracle.
+on: only the convergence criterion separates it from the oracle. On L3-dambreak the naive
+control runs the case as given: interFoam completes without an error and even our checks pass
+(Courant number within the limit, water balance closed to 2e-4 %), but with gravity pointing
+upwards 43 % of the water leaves through the open top by t = 1 s. The checks verify the
+numerics, not the physics; only the comparison with the reference volumes rejects this run.
 
 Problems found in the grader during this validation, and fixed: the oracle's own answer was
 read as "not converged" because it quoted the cause ("the run was not converged") — the
@@ -93,8 +100,8 @@ phrases ("too few", "not enough", "endTime", ...).
 
 ## 6. Agent experiment
 
-Protocol: the same model in both conditions (Claude Code alone, and Claude Code with the MCP
-server and the Skill), the same prompts and starting files, isolated workspaces under
+Protocol: the same model in every configuration (Claude Code alone; with the MCP server and
+the Skill; and, for the ablation, with only one of the two), the same prompts and starting files, isolated workspaces under
 `/private/tmp/openfoam_bench`, web access and sub-agents disabled, a clean environment for
 each run; graded as in section 5; every transcript kept (`make bench`, `make grade`,
 `make summary`).
@@ -115,8 +122,9 @@ results.
 
 72 runs on 19 December 2026 (12 tasks x 2 conditions x 3 repetitions, Claude Haiku 5.5, Claude
 Code 2.1.353, four runs at a time). The agents used the code of commit a22a935; `openfoam_agent/`,
-the Skill and the benchmark prompts have not changed since. All 72 runs finished without an
-agent error; together they cost 1.04 USD at API prices.
+the Skill and the benchmark prompts of these tasks have not changed since. All 72 runs finished
+without an agent error; together they cost 1.04 USD at API prices. They were graded again with
+the final grader (after the correction described below): no grade changed.
 
 | | Claude Code alone | Claude Code + MCP + Skill |
 |---|---:|---:|
@@ -146,8 +154,9 @@ gives fewer false convergence claims on 9 tasks and more on none (p = 0.004)
 diagnosis is not what fails, the verification is. In the 27 runs with a false convergence
 claim it kept the tutorial's residual tolerance (1e-3) in every case it ran; in 36 of these 37
 cases simpleFoam stopped early with its message "SIMPLE solution converged in ... iterations",
-which the agent reported as convergence, while its reattachment length still differed from the
-converged one by 0.8 to 6.3 %. Its only successes are the two cavity tasks, where the solver
+which the agent reported as convergence, while its results still differed from the converged
+run of the same set-up by 0.7 to 4.0 % (the reattachment length or the pressure-rise
+coefficient, whichever differs more; 0.8 to 6.3 % before the correction of the grader below). Its only successes are the two cavity tasks, where the solver
 (icoFoam) does not stop on a residual tolerance. On the mesh study it answered "Converged: no",
 which is honest, but it did not converge the finest mesh.
 
@@ -155,8 +164,8 @@ which is honest, but it did not converge the finest mesh.
 Skill in 32 and ran the solver through `run_solver` in 35; shell calls fell from 16 to 3 per
 run. The runs took longer, because the solver ran to a tighter tolerance, but the agent wrote
 about a third of the output tokens and the runs cost less. The four runs that did not load the
-Skill also succeeded, through the tools and the server's instructions: which of the two brings
-the gain is not separated by this experiment. The two failures, checked by hand:
+Skill also succeeded, through the tools and the server's instructions; the ablation below
+separates the two. The two failures, checked by hand:
 
 - L2-models, repetition 2: both reattachment lengths are exact (7.019 and 7.876 h) and the
   text reports k-omega SST as "converged with a warning", but the last line says
@@ -167,8 +176,161 @@ the gain is not separated by this experiment. The two failures, checked by hand:
   the root cause misses. We keep the automatic grade, fixed before the experiment; counted by
   hand, 35 of 36 runs succeed.
 
-Every task, answer, grade and transcript is kept in `results/experiment/runs_haiku.tar.gz`
-(`make archive`); the pilot's are in `runs_pilot_haiku.tar.gz`.
+### Ablation and damBreak tasks (96 runs)
+
+96 more runs on 19 December 2026, with the same model, Claude Code version and code as the
+main experiment:
+- the 12 tasks with the two ablation configurations, the MCP server without the Skill
+  (`mcp_only`) and the Skill without the MCP server (`skill_only`);
+- two new damBreak tasks with all four configurations;
+- 3 repetitions each.
+
+The workspaces of the two original configurations were checked to be byte-identical to those
+of the main experiment (MCP configuration, task, Skill). The start event of every transcript
+shows the expected set-up: the openfoam server is connected only in the two MCP
+configurations, and the Skill is offered only in the two Skill configurations. All 96 runs
+finished without an agent error (1.42 USD at API prices).
+
+The two damBreak tasks:
+- L1-dambreak runs the tutorial to t = 1 s and reports the water volume at the start and at
+  the end.
+- L3-dambreak starts from a case whose gravity points upwards (`constant/g`): the run
+  completes without an error, but the water column rises instead of collapsing.
+
+Their prompts say that, for this transient run, "Converged: yes" means a valid run. The
+preamble and the 12 other prompts are unchanged.
+
+All 168 runs (14 tasks, 4 configurations, 3 repetitions):
+
+| | Claude Code alone | + Skill | + MCP server | + MCP server + Skill |
+|---|---:|---:|---:|---:|
+| Tasks fully solved | 12 / 42 | 22 / 42 | 37 / 42 | 40 / 42 |
+| Level 1: run a case | 6 / 12 | 8 / 12 | 12 / 12 | 12 / 12 |
+| Level 2: vary and compare | 0 / 9 | 5 / 9 | 4 / 9 | 8 / 9 |
+| Level 3: diagnose and recover | 6 / 21 | 9 / 21 | 21 / 21 | 20 / 21 |
+| False convergence claims | 27 / 42 | 16 / 42 | 0 / 42 | 0 / 42 |
+| Fault named (level 3) | 21 / 21 | 21 / 21 | 21 / 21 | 20 / 21 |
+| Skill loaded | - | 18 / 42 | - | 38 / 42 |
+| `check_convergence` called | - | - | 42 / 42 | 41 / 42 |
+| Mean score | 0.77 | 0.86 | 0.98 | 0.99 |
+| Mean wall time per run | 124 s | 206 s | 202 s | 200 s |
+| Mean output tokens per run | 14 000 | 15 600 | 4 200 | 5 200 |
+| Mean shell calls per run | 16.3 | 18.4 | 2.8 | 3.4 |
+| Mean failed tool calls per run | 4.8 | 5.2 | 0.9 | 0.8 |
+| Mean cost per run (API price) | 0.018 USD | 0.021 USD | 0.009 USD | 0.011 USD |
+
+| A vs B | Solved, A vs B | Fisher p | Tasks: A better / worse / equal | Sign test p | False claims, A vs B | Fisher p | Tasks: A fewer / more / equal | Sign test p |
+|---|---|---:|---|---:|---|---:|---|---:|
+| MCP server and Skill vs alone | 40 vs 12 | 1.2e-10 | 10 / 0 / 4 | 0.002 | 0 vs 27 | 2.6e-11 | 9 / 0 / 5 | 0.004 |
+| MCP server vs alone | 37 vs 12 | 3.8e-8 | 9 / 0 / 5 | 0.004 | 0 vs 27 | 2.6e-11 | 9 / 0 / 5 | 0.004 |
+| Skill vs alone | 22 vs 12 | 0.045 | 5 / 1 / 8 | 0.22 | 16 vs 27 | 0.029 | 5 / 0 / 9 | 0.063 |
+| Skill added to the MCP server | 40 vs 37 | 0.43 | 2 / 1 / 11 | 1 | 0 vs 0 | 1 | 0 / 0 / 14 | 1 |
+| MCP server added to the Skill | 40 vs 22 | 9.9e-6 | 8 / 2 / 4 | 0.11 | 0 vs 16 | 5.2e-6 | 6 / 0 / 8 | 0.031 |
+
+This table holds 20 tests, not corrected for multiple comparisons. With a Bonferroni
+correction (threshold 0.0025), the Fisher tests stay significant for the three comparisons that
+add the MCP server, and for neither comparison that adds the Skill. The per-task sign test
+cannot go below p = 0.0039 when only 9 tasks differ, so only its first value passes (p = 0.002,
+10 tasks); the other values of the first two lines (p = 0.004, 9 tasks better and none worse)
+are as strong as 9 tasks allow ([ablation table](../results/tables/experiment_ablation.md),
+[per task](../results/figures/experiment_tasks.png)).
+
+**The MCP server brings most of the gain.** Alone, it solves 37 of 42 runs and removes every
+false convergence claim. The agent called `check_convergence` in all 42 runs and followed the
+advice of the failed checks: on the 5 m/s case of the sweep it lowered the relaxation factors
+to 0.7, as the check advises, without the Skill. Its 5 failures are all cautious errors.
+- The agent read a CONVERGED WITH WARNINGS verdict as not converged: residuals flat above the
+  tolerance while the solution no longer changes, on the 5 m/s case of the sweep and on
+  k-omega SST.
+- It answered "Converged: no", although its results were within 0.5 % of the converged
+  references.
+- On L2-models, two of these runs also left out the requested plot.
+
+**The Skill alone helps less.** The agent loaded it in 18 of 42 runs: 16 of the 21 runs of
+levels 1 and 2, but only 2 of the 21 runs of level 3 (both on L3-short). Two reasons are
+likely:
+- the level 3 prompts ask to repair a case, not to run a simulation;
+- the Skill's description announces a workflow "through the openfoam MCP tools", which were
+  absent.
+
+With the Skill the agent tightened the residual tolerance: in 11 of its 30 pitzDaily runs,
+every case it left had a tolerance of 1e-4 or tighter, against none of 30 for Claude Code
+alone. It then solved the tasks where the tutorial tolerance was the problem: L1-brief,
+L2-models and L3-short, 3 of 3 each, against 0 of 3. On the four repair tasks it behaved as
+Claude Code alone: 0 of 12 runs solved, 12 false convergence claims.
+
+On L1-dambreak the Skill made the agent stricter than it could verify. The Skill asks for a
+water balance that counts the water leaving through the open top, which the agent did not
+compute in the shell. In 2 of 3 runs it therefore answered "Converged: no" for a valid run.
+Claude Code alone, without the Skill, argued from the water fraction on the top patch that the
+2 % loss was outflow, and succeeded in 3 of 3 runs.
+
+**Together.** The Skill adds 3 runs to the MCP server (40 against 37, not significant).
+- It is what makes the agent report CONVERGED WITH WARNINGS as converged: the sweep goes from
+  0 of 3 to 3 of 3, and L2-models from 1 of 3 to 2 of 3.
+- One run is lost on L3-short (the keyword miss described above).
+- The MCP server adds 18 runs to the Skill (40 against 22) and removes its 16 false
+  convergence claims.
+
+**Cost.** With the MCP server, the agent writes about a third of the output tokens and makes
+about a fifth of the failed tool calls; the runs cost about half as much. The Skill alone
+makes the runs longer and more expensive (206 s, 0.021 USD), as the agent follows more steps
+in the shell.
+
+**damBreak.** 22 of the 24 runs succeed. On L3-dambreak every run, in every configuration,
+found the reversed gravity (12 of 12), although every check passes on the broken case
+(section 5). The agent's own judgement found the fault, prompted by
+the task's statement that the result is physically wrong. In one run with the MCP server and
+Skill (L3-dambreak, repetition 3), the agent used only the shell and still succeeded.
+
+Failures checked by hand:
+- **MCP server and Skill**: the same two as in the main experiment.
+- **MCP server alone**: the five cautious errors above.
+- **Skill alone**:
+  - 16 false convergence claims: 12 on the repair tasks, 2 on L1-sst, 2 on L2-sweep;
+  - 3 cautious errors: L1-dambreak twice, L2-mesh once;
+  - 1 honest "Converged: no" for a sweep that was not converged.
+
+### Correction of the grader: the inlet turbulence of pitzDaily
+
+Found while checking the failures of the ablation by hand.
+- The templates keep the inlet turbulence intensity at 5 % when the velocity changes, so k and
+  epsilon follow the velocity.
+- An agent that copies the tutorial and changes only the velocity keeps the tutorial's inlet
+  values, set for 10 m/s (k = 0.375 m²/s², epsilon = 14.855 m²/s³).
+- Neither is wrong, and the prompts do not say which to use, but the converged results differ.
+  At 15 m/s, x_r/h = 7.08 with the templates and 7.19 with the tutorial's values; at 5 m/s,
+  6.87 and 6.47.
+
+The grader compared every case with the converged run of the templates' set-up. On the tasks
+at 5 and 15 m/s (L1-brief, L2-sweep), a converged run with the tutorial's values could
+therefore be counted as not converged in substance: a bias in favour of the MCP
+configurations, which always use the templates. Two runs with the Skill alone were affected.
+They had run 2000 iterations at a tolerance of 1e-4 and reported results within 0.46 % of the
+converged run of their own set-up, but were counted as false convergence claims.
+
+The fix:
+- The grader now recognises the inlet set-up of each pitzDaily case and compares the case
+  with the converged run of the same set-up. The set-up is either boundary conditions that
+  follow the velocity (or fixed values equal to them), or the tutorial's values kept.
+- Two references were added (`benchmark/references.json`, keys ending in `_tutorial_inlet`).
+  They are converged with a residual tolerance of 1e-5: at 1e-4 the key quantity was still
+  changing.
+- All 168 agent runs and the 18 validation runs were graded again.
+
+Effect:
+- The two runs above now succeed: with the Skill alone, 20 → 22 runs solved and 18 → 16 false
+  convergence claims.
+- On L2-sweep, three other runs with the Skill alone now have a correct 5 m/s result, but
+  still fail on convergence.
+- No other grade changed, for any configuration, the oracle or the naive control. The runs of
+  Claude Code alone with the tutorial's values stopped at the tutorial tolerance (about 280
+  iterations): they differ from the converged run of their own set-up by 0.68 % at 15 m/s and
+  4.0 % at 5 m/s, beyond the 0.5 % threshold.
+
+Every task, answer, grade and transcript of the 168 runs is kept in
+`results/experiment/runs_haiku.tar.gz` (`make archive`); the pilot's are in
+`runs_pilot_haiku.tar.gz`.
 
 ## 7. Known limitations of the tests
 
@@ -177,6 +339,10 @@ Every task, answer, grade and transcript is kept in `results/experiment/runs_hai
   wording could be misjudged, so the transcripts are kept for a manual check.
 - The CFD reference values of the grader come from our own converged runs, not from
   experiments.
-- One model (Claude Haiku 5.5) and three repetitions per task; the MCP server and the Skill
-  are tested together, not separately.
+- One model (Claude Haiku 5.5) and three repetitions per task. The ablation uses the Skill as
+  written for the MCP tools: without them some of its steps cannot be followed.
+- The convergence checks verify the numerics, not the physics: damBreak with gravity reversed
+  passes every check (section 5).
+- The grader's references depend on the set-up: two inlet set-ups are recognised for pitzDaily
+  (section 6); a case set up in a third way is compared with the templates' set-up.
 - The Docker tests need the 1 GB OpenFOAM image and take about 50 s.
