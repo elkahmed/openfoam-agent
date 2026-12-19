@@ -15,13 +15,15 @@ that the result is really converged, recovers from errors and writes a report. W
 track B of the brief: an existing agent, plus what we built for it:
 
 - an **MCP server** (`openfoam_agent/`) with 20 OpenFOAM tools that run OpenFOAM v2406 in
-  Docker and return structured results, including the convergence checks;
+  Docker and return structured results, including the convergence checks, a check of the
+  physical settings and a limit on retries;
 - a **Skill** (`.claude/skills/openfoam-cfd/SKILL.md`): the CFD workflow, a failure playbook
   and the reporting rules;
 - **CFD studies and validation** (`studies/`, `validation/`): what a converged result is on
   these cases, checked against reference data;
 - a **benchmark** (`benchmark/`): 14 tasks on the brief's three levels and the three cases, an
-  automatic grader and a scripted "oracle" solution that validates the tasks and the grader.
+  automatic grader and a scripted "oracle" solution that validates the tasks and the grader;
+- the three **OpenFOAM cases** ready to run without the agent (`cases/`).
 
 With the MCP server and Skill, Claude Code (Haiku 5.5) fully solves 40 of 42 benchmark runs
 against 12 of 42 without them, and never claims a convergence that is not there (27 of 42
@@ -53,7 +55,7 @@ Requirements: Docker (Docker Desktop on macOS), Python 3.11+, and
 ```bash
 make setup        # .venv with the package and its pinned dependencies
 make image        # docker pull opencfd/openfoam-default:2406 (about 1 GB)
-make test         # 52 tests; the Docker ones are skipped when Docker is not running
+make test         # 74 tests; the Docker ones are skipped when Docker is not running
 claude            # in this folder: approve the "openfoam" MCP server once (.mcp.json)
 ```
 
@@ -82,14 +84,22 @@ missing file, a syntax error with its line), so the agent can fix them.
 
 | Brief's tool | Our tools |
 |---|---|
-| inspect_case | `list_templates`, `list_cases`, `inspect_case` (finds problems before any run: syntax errors, missing files, patch-name mismatches), `read_case_file` |
+| inspect_case | `list_templates`, `list_cases`, `inspect_case` (finds problems before any run: syntax errors, missing files, patch-name mismatches; warns about physical settings that differ from the template), `read_case_file` |
 | modify_case | `create_case`, `configure_case` (template parameters with units and ranges), `set_boundary_condition`, `set_parameter`, `edit_case_file`, `restore_from_template` |
 | generate_mesh | `generate_mesh` (blockMesh, setFields for damBreak, then checkMesh) |
-| run_solver | `run_solver` (the controlDict application, in Docker, with a log) |
+| run_solver | `run_solver` (the controlDict application, in Docker, with a log; at most 3 runs of a case without a converged result) |
 | analyze_log | `analyze_residual`, `check_mass_balance`, `check_key_quantities`, `check_convergence` |
 | postprocess | `compute_reattachment`, `export_results` (PNG, CSV, VTK), `write_report`, `get_run_history` |
 
 Full list with arguments: [results/tables/mcp_tools.md](results/tables/mcp_tools.md).
+
+**Bounded retries.** `run_solver` refuses to run a case that has been run 3 times without a
+converged result, counted since the case was created or since its last CONVERGED verdict. It
+then tells the agent to stop and report what it tried. The limit is in the code, so the agent
+cannot skip it: the tool has no argument to lift it, and a fourth run needs a new case, which
+the run history shows. In the experiment, run before the limit existed, the 83 runs that used
+the MCP server ran 112 cases. None was run more than 3 times in a row without a converged
+result, and 9 converged on the third run: the limit would have stopped none of them.
 
 Three case templates, all copied from the OpenFOAM v2406 tutorials:
 
@@ -122,8 +132,19 @@ verdicts from four groups of checks:
 | Verdict | Meaning |
 |---|---|
 | CONVERGED | every check passes |
-| CONVERGED WITH WARNINGS | residuals stay above the tolerance but dropped by at least 2 orders of magnitude, while the key quantity and the mass balance show that the solution no longer changes |
+| CONVERGED WITH WARNINGS | residuals stay above the tolerance but dropped by at least 2 orders of magnitude, while the key quantity and the mass balance show that the solution no longer changes; or a physical setting differs from the template (below) |
 | NOT CONVERGED | any other failure: the results must not be reported as valid |
+
+**Physical plausibility.** The four groups of checks judge the numerics only. `inspect_case`
+and `check_convergence` also compare the physical settings of the case with those of its
+template:
+- the direction of gravity, within 45°, and its magnitude, within 5 %;
+- the inlet velocity, which must point into the domain;
+- the viscosities and densities, which must be positive, with the water denser than the air.
+
+A difference gives a warning, not a failure: CONVERGED becomes CONVERGED WITH WARNINGS, and the
+agent must say whether the setting is intended. This check came after the experiment. It flags
+the reversed gravity of task L3-dambreak, which every convergence check passes.
 
 ## The Skill
 
@@ -131,7 +152,8 @@ verdicts from four groups of checks:
 how to work: compute the Reynolds number first; create, inspect, mesh, run, then
 `check_convergence` before any report; a failure playbook (patch typo, missing file, syntax
 error, unknown model, Courant number, loose tolerances, run too short, oscillating SIMPLE
-iterations, mass imbalance); at most three attempts per problem; physical sanity checks; and
+iterations, mass imbalance); at most three attempts per problem (enforced by `run_solver`);
+physical sanity checks; and
 reporting rules (never present a NOT CONVERGED run as valid, give settings and their source,
 evidence of convergence and limitations).
 
@@ -298,19 +320,29 @@ false convergence claims flagged
   significant). It is what makes the agent report a "converged with warnings" verdict as
   converged (velocity sweep: 3 of 3 runs against 0 of 3).
 - **damBreak**: 22 of the 24 runs succeed. With gravity reversed, every run found the cause,
-  although our checks pass on the broken case: they check the numerics, not the physics.
+  although our checks passed on the broken case: they checked the numerics, not the physics.
+  The plausibility check added after the experiment now flags it
+  ([When is a result converged?](#when-is-a-result-converged)).
 
 Statistics, cost, the failures checked by hand, and a correction of the grader made during the
 ablation: [docs/test_report.md](docs/test_report.md).
 
 ## Tests
 
-`make test` runs 52 tests (pytest, about 35 s): dictionary parser and writer, log parser,
-templates, the MCP server through an in-process client (20 tools listed, errors readable),
-the grid convergence index, the grader's reading of answers and of the pitzDaily inlet set-up,
-the benchmark's four configurations and statistics, and end-to-end runs in Docker
-(pitzDaily converged with the right reattachment length, cavity, wrong patch name, missing
-file restored from the template, unknown case or parameter, damBreak water balance).
+`make test` runs 74 tests (pytest, about 40 s):
+- the dictionary parser and writer, the log parser and the templates;
+- the MCP server through an in-process client (20 tools listed, errors readable);
+- the plausibility checks and the retry limit, which the agent cannot lift;
+- the grid convergence index, and the grader's reading of answers and of the pitzDaily inlet
+  set-up;
+- the benchmark's four configurations and statistics;
+- `cases/`, checked to match what the tools create;
+- end-to-end runs in Docker:
+  - pitzDaily converged with the right reattachment length, and cavity;
+  - a wrong patch name, and a missing file restored from the template;
+  - an unknown case or parameter;
+  - the damBreak water balance, and damBreak with reversed gravity: it converges, with a
+    warning.
 See [docs/test_report.md](docs/test_report.md).
 
 ## Repository layout
@@ -323,9 +355,11 @@ openfoam_agent/     tool layer and MCP server
   foamdict.py         OpenFOAM dictionary parser and writer
   run.py, docker.py   mesh and solver runs in Docker
   logs.py, checks.py  log parsing and the convergence checks
+  physics.py          physical plausibility of the settings
   post.py, report.py  post-processing, figures, report.md
   history.py          run history per case
 .claude/skills/openfoam-cfd/SKILL.md    the Skill
+cases/              the three cases, ready to run (Allrun, Allclean)
 studies/            CFD studies, figures and tables for the report
 validation/         Ghia et al. (1982) reference data
 benchmark/          tasks, workspaces, agent runner, grader, oracle, summary
@@ -338,14 +372,17 @@ prototype/          first tool layer (November 2026), kept for the record
 
 ## Reproducibility
 
-- OpenFOAM: Docker image `opencfd/openfoam-default:2406` (OpenFOAM v2406, ESI).
+- OpenFOAM: Docker image `opencfd/openfoam-default:2406` (OpenFOAM v2406, ESI). The three
+  cases in `cases/` run with it without the agent (`./Allrun`, see
+  [cases/README.md](cases/README.md)).
 - Python dependencies pinned in `requirements.txt` (mcp 2.4.0, numpy, matplotlib, pytest).
 - Every figure and table is produced by a script from files in `results/studies`:
   `make studies figures` rebuilds them from scratch.
 - The agent runs record the Claude Code version, the model, the full transcript
   (`transcript.jsonl`) and the final answer of every run. Those of the 168 runs of the
   experiment are kept, with their grades, in `results/experiment/runs_haiku.tar.gz`
-  (`make archive`).
+  (`make archive`). The git tag `experiments-haiku` marks the code they ran with. The retry
+  limit, the plausibility check and `cases/` came after these runs.
 
 ## Limitations and next steps
 
@@ -365,7 +402,9 @@ prototype/          first tool layer (November 2026), kept for the record
   instructions for shell use.
 - The convergence checks verify the numerics (residuals, conservation, stability of the key
   quantity, Courant number), not the physics: with gravity reversed in damBreak every check
-  passes. Judging physical plausibility is left to the agent.
+  passes. The plausibility check added after the experiment covers only the settings it
+  compares with the template: gravity, the inlet direction and the fluid properties. A wrong
+  geometry, or a wrong condition on another patch, is still left to the agent.
 - One agent (Claude Code); the MCP server is agent-independent and could be tested with
   another MCP client.
 

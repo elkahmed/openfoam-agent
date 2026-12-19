@@ -125,10 +125,22 @@ was found and fixed (the inlet turbulence of pitzDaily, see the problems table).
 prompts state that "Converged: yes" means a valid run, because the run is transient. Details
 are in the test report, section 6.
 
+## 2026-12-20: after the experiments
+
+The two pull requests were merged into `main`. The tag `experiments-haiku` marks the code of the
+168 runs; the changes below came after them and change no experimental result.
+
+- **Retry limit in the code.** Until then, "at most three attempts" was only an instruction in
+  the Skill and in the server instructions. Now `run_solver` refuses a fourth run of a case
+  without a converged result, and records the refusal in the run history. In the 83 runs that
+  used the MCP server, no case had needed a fourth run.
+- **Plausibility of the physics.** `inspect_case` and `check_convergence` compare gravity, the
+  inlet direction and the fluid properties with the template. The reversed gravity of
+  L3-dambreak now gives CONVERGED WITH WARNINGS instead of CONVERGED.
+- **`cases/`.** The three cases, as `create_case` writes them, with `Allrun` and `Allclean`;
+  `make cases` rewrites them and a test checks that they are up to date.
+
 ## Still to do
 
 - Technical report, demo video, final slides, the table of who did what.
-- Option: a second agent (for example Codex) on the same MCP server.
-- After the experiments: enforce the retry limit in `run_solver` (today an instruction to the
-  agent), and add a plausibility check of the physics (gravity, inlet direction) to
-  `inspect_case`.
+- Option: a second agent (for example Codex) on the same MCP server, or a second model.

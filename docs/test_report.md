@@ -16,8 +16,10 @@ benchmark itself (scripted oracle and naive control). The agent experiment comes
 
 ## 2. Automated tests
 
-`make test` (pytest): **52 passed in 33.9 s** (2026-12-19). The 6 Docker tests are skipped
-automatically when Docker is not running (`make test-fast`: 46 tests, 2 s).
+`make test` (pytest): **74 passed in 37.5 s** (2026-12-20). The 8 Docker tests are skipped
+automatically when Docker is not running (`make test-fast`: 66 tests, 2 s). The 22 tests added
+after the experiment (section 8) are in `test_physics.py`, `test_retry_limit.py`,
+`test_cases.py` and the last test of `test_integration.py`.
 
 | File | Tests | What is verified |
 |---|---:|---|
@@ -27,9 +29,13 @@ automatically when Docker is not running (`make test-fast`: 46 tests, 2 s).
 | `test_server.py` | 2 | MCP server through an in-process client: the 20 tools are listed with descriptions; tool errors reach the client with their message (not "Error executing tool") |
 | `test_studies_and_grader.py` | 9 | grid convergence index (recovers order 2 and the exact value on a manufactured sequence; refuses divergent sequences); the grader's reading of the final answer (convergence line, wording, reported values in h, m or mm) |
 | `test_benchmark.py` | 13 | benchmark harness: the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`) |
-| `test_integration.py` (Docker) | 6 | end-to-end runs: cavity (mesh, solve, checks, figures); pitzDaily at 10 m/s (verdict CONVERGED, x_r / h within 2 % of 7.02, field figures, report); wrong patch name found before running; missing 0/epsilon found and restored; unknown case and out-of-range parameter; damBreak water balance with the water that leaves through the top |
+| `test_physics.py` | 16 | plausibility of the physical settings against the template: gravity (reversed, sideways, the Moon's magnitude, zero, small deviations accepted), inlet velocity (reversed, along the patch, zero), fluid properties (swapped densities, negative values, with or without dimensions); the L3-dambreak fault is flagged; unreadable files and unknown templates do not fail |
+| `test_retry_limit.py` | 3 | runs counted since the case was created or its last converged verdict; the fourth run without a converged result is refused and recorded; a converged run resets the count; through the MCP client, `run_solver` has no argument to lift the limit and its description gives it |
+| `test_cases.py` | 2 | `cases/` matches what `create_case` writes today (Docker), and the pattern of the files that `./Allrun` writes |
+| `test_integration.py` (Docker) | 7 | end-to-end runs: cavity (mesh, solve, checks, figures); pitzDaily at 10 m/s (verdict CONVERGED, x_r / h within 2 % of 7.02, field figures, report); wrong patch name found before running; missing 0/epsilon found and restored; unknown case and out-of-range parameter; damBreak water balance with the water that leaves through the top; damBreak with reversed gravity (converged, with the gravity warning) |
 
-Slowest tests: pitzDaily end-to-end 19.8 s, damBreak 6.9 s, cavity 4.5 s.
+Slowest tests: pitzDaily end-to-end 19.9 s, damBreak 7.0 s, cavity 4.6 s, damBreak with
+reversed gravity 2.8 s.
 
 ## 3. The convergence checks on the study runs
 
@@ -342,7 +348,86 @@ Every task, answer, grade and transcript of the 168 runs is kept in
 - One model (Claude Haiku 5.5) and three repetitions per task. The ablation uses the Skill as
   written for the MCP tools: without them some of its steps cannot be followed.
 - The convergence checks verify the numerics, not the physics: damBreak with gravity reversed
-  passes every check (section 5).
+  passes every check (section 5). The plausibility check added after the experiment flags this
+  case, but it compares only gravity, the inlet direction and the fluid properties with the
+  template (section 8).
 - The grader's references depend on the set-up: two inlet set-ups are recognised for pitzDaily
   (section 6); a case set up in a third way is compared with the templates' set-up.
 - The Docker tests need the 1 GB OpenFOAM image and take about 50 s.
+
+## 8. After the experiment: retry limit, plausibility check, ready-to-run cases
+
+The git tag `experiments-haiku` (commit 5bf90d4) marks the code of the 168 runs. The three
+changes below came after them and change no result of section 6.
+
+### Retry limit
+
+`run_solver` refuses to run a case that has already been run 3 times (`MAX_ATTEMPTS`) without a
+converged result. The count starts again when the case is created or gets a CONVERGED or
+CONVERGED WITH WARNINGS verdict. The refusal is recorded in the run history. Until then, the
+limit was only an instruction in the Skill and in the server instructions.
+
+The run histories of the experiment show that the limit would not have changed any run. The 83
+runs that used the MCP server created 113 cases and ran 112 of them. For each case, the table
+gives the longest series of runs without a converged verdict between them, the last run of the
+series included:
+
+| Runs in the longest series | Cases |
+|---:|---:|
+| 1 | 55 |
+| 2 | 48 |
+| 3 | 9 |
+
+All 9 cases with 3 runs converged on the third:
+- MCP server alone: L2-mesh 3 times, L2-sweep at 5 m/s 3 times, L3-short twice;
+- MCP server and Skill: L3-syntax once.
+
+When the agent started a run, at most 2 runs without a converged result had come before it,
+below the limit of 3. Tests: `test_retry_limit.py`.
+
+### Plausibility of the physical settings
+
+`physics.py` compares the case with its template, and `inspect_case` and `check_convergence`
+report the differences:
+- gravity: direction within 45°, magnitude within 5 %;
+- inlet velocity: not zero, and pointing into the domain (within 45° of the template's);
+- fluid properties: positive viscosities and densities, and the water denser than the air.
+
+A difference is a warning: it turns CONVERGED into CONVERGED WITH WARNINGS. The checks were
+verified as follows:
+- **Clean templates:** none of the three cases as created gets a warning.
+- **The fault of task L3-dambreak** (gravity (0 9.81 0)): `inspect_case` reports it before any
+  run. After a run to t = 0.2 s, every convergence check passes and the verdict is CONVERGED
+  WITH WARNINGS, with the gravity warning (`test_integration.py`).
+- **Other faults** (`test_physics.py`):
+  - gravity reversed, sideways, zero, or at the Moon's magnitude;
+  - inlet velocity reversed, along the patch, or zero;
+  - densities swapped, or a negative viscosity.
+
+  Small deviations (1 % on gravity, 17° to 18° on a direction) give no warning.
+
+Not covered: the geometry, the conditions on the other patches, and anything that stays within
+the thresholds.
+
+### Ready-to-run cases
+
+`cases/export.py` (`make cases`) writes the three cases with `create_case`, adds `Allrun` and
+`Allclean`, and `test_cases.py` checks that the folder matches the templates. Each case was run
+with `./Allrun` in the Docker image (18 s for the three):
+
+| Case | Cells | checkMesh | Run |
+|---|---:|---|---|
+| pitzDaily | 12 225 | Mesh OK | "SIMPLE solution converged in 283 iterations" |
+| cavity | 400 | Mesh OK | 100 time steps to t = 0.5 s |
+| damBreak | 2 268 | Mesh OK | 501 time steps to t = 1 s |
+
+`./Allclean` returns each case to its exact original state (`diff -r` finds no difference).
+After a run, the three folders hold 1 323 files, of which git sees only the 45 files of the
+cases: `.gitignore` covers the rest.
+
+### Oracle with the new code
+
+The scripted oracle and the naive control of section 5 were run again with the code of this
+section (2026-12-20), in a separate folder, so that `results/tables` keeps the values of the
+experiment. The oracle still passes the 14 tasks. The naive control still fails the 4 tasks it
+attempts, and its false convergence claim is flagged on each of them.
