@@ -1,0 +1,865 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{pdflscape}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+% Figures and tables come from the repository's results/ folder. The second path serves a
+% compilation from the repository root (e.g. Overleaf with report/main.tex as main file).
+\graphicspath{{../results/figures/}{results/figures/}}
+\newcommand{\tablefile}[1]{%
+  \IfFileExists{../results/tables/#1.tex}{\input{../results/tables/#1.tex}}{\input{results/tables/#1.tex}}}
+% Tool, file and parameter names, typed as they are (underscores included).
+\DeclareRobustCommand{\tool}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\verdict}[1]{\textsc{#1}}
+
+\lstset{basicstyle=\small\ttfamily, columns=fullflexible, breaklines=true, frame=single,
+  framesep=4pt, xleftmargin=6pt, xrightmargin=6pt}
+\captionsetup{font=small, labelfont=bf}
+
+\title{OpenFOAM Agent: an LLM agent that runs and checks OpenFOAM simulations\\[6pt]
+  \large Technical report, ICE7902P Project 8}
+\author{Ahmed EL KHOULY \and Alexandre Fakhfakh \and Johan Coulon \and Yanis Rabia\\[6pt]
+  \small Supervisor: Prof.\ Helin Gong, SJTU-SPEIT}
+\date{January 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Large language model (LLM) agents can already drive command-line tools, but in computational
+fluid dynamics (CFD) a run that completes is not a result that has converged. We study this gap
+with OpenFOAM v2406 and Claude Code, following track B of the project brief: the agent exists,
+and we build what it uses. We built an MCP server of 20 tools that create, repair, mesh, run
+and check OpenFOAM cases in Docker. Its convergence check combines the residuals, mass
+conservation, the stability of a key quantity and the Courant number into three verdicts. We
+also wrote a Skill that describes the CFD workflow and a playbook of faults, and a benchmark of
+14 tasks on the brief's three levels, graded from the files the agent leaves. The CFD set-up
+was validated first: on pitzDaily the $k$-$\varepsilon$ model gives a reattachment length of
+7.02 step heights against 7 measured, the lid-driven cavity agrees with Ghia et al.\ within
+1.3\,\% of the lid velocity, and damBreak conserves its water within 0.0003\,\%. In 168 runs
+with Claude Haiku 5.5, Claude Code alone fully solved 12 of 42 runs and claimed a convergence
+that was not there in 27; with the MCP server and the Skill it solved 40 of 42 and made no
+false claim. An ablation shows that the MCP server brings most of the gain. After the
+experiment we added a hard limit of three runs per case without convergence and a check of the
+physical settings, which flags a damBreak case with reversed gravity that every numerical check
+passes.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------------------------
+\section{Introduction}
+
+The brief of Project 8 asks for an agent that turns a request in natural language into a
+complete OpenFOAM workflow: set up a case, run it, check the result and report it. It defines
+three levels of difficulty: run a valid case (level 1), vary or compare parameters (level 2),
+and diagnose a faulty case and recover from it within a bounded number of retries (level 3).
+Its key message is that \emph{completion is not convergence}: a solver that stops without an
+error has not necessarily produced a converged result, which has to be shown with the
+residuals, mass conservation and the stability of key quantities.
+
+We followed track B. The agent is Claude Code, an existing LLM agent that works in a terminal;
+our contribution is what it uses, and the evidence of what that changes:
+\begin{itemize}
+  \item an MCP server of 20 tools over OpenFOAM v2406 in Docker, including the six tools that
+    the brief suggests (Section~\ref{sec:design});
+  \item a convergence check with three verdicts and, added after the experiment, a check of
+    the physical settings and a hard limit on retries (Sections~\ref{sec:design}
+    and~\ref{sec:after});
+  \item a Skill that describes the CFD workflow, the convergence rules and a playbook of
+    faults;
+  \item CFD studies that validate the three cases and calibrate the checks
+    (Section~\ref{sec:cfd});
+  \item a benchmark of 14 tasks whose grader works from the files on disk, validated by a
+    scripted oracle and a naive control (Section~\ref{sec:benchmark});
+  \item an experiment of 168 runs with Claude Haiku 5.5 in four configurations, which
+    separates the contribution of the MCP server from that of the Skill
+    (Section~\ref{sec:experiment}).
+\end{itemize}
+Section~\ref{sec:discussion} discusses what the results show and what they do not. All code,
+cases, results and transcripts are in the public repository
+\url{https://github.com/elkahmed/openfoam-agent}; Appendix~\ref{app:repro} lists the commands
+that rebuild every figure and table of this report.
+
+% ---------------------------------------------------------------------------------------------
+\section{Background}
+\label{sec:background}
+
+\subsection{OpenFOAM and the three cases}
+
+OpenFOAM is an open-source finite-volume CFD toolbox: a case is a folder with the initial and
+boundary conditions (\tool{0/}), the physical properties and the mesh (\tool{constant/}) and
+the numerical settings (\tool{system/}), all written as dictionaries. We use OpenFOAM v2406
+(OpenCFD) in the Docker image \tool{opencfd/openfoam-default:2406}, and three of its tutorials:
+\begin{itemize}
+  \item \textbf{pitzDaily}: the flow over a backward-facing step of height $h = 25.4$\,mm,
+    steady and incompressible, solved with \tool{simpleFoam} (SIMPLE algorithm) and a RANS
+    turbulence model, $k$-$\varepsilon$ by default \cite{launder1974}; 12\,225 cells. At the
+    tutorial's 10\,m/s and $\nu = 10^{-5}$\,m$^2$/s, $Re_h = U h / \nu = 25\,400$. We track the
+    reattachment length $x_r$, where the wall shear stress on the lower wall changes sign, and
+    the pressure-rise coefficient $C_p = (p_\text{out} - p_\text{in}) / (U^2/2)$.
+  \item \textbf{Lid-driven cavity}: a square cavity whose lid moves, laminar and transient,
+    solved with \tool{icoFoam}; the studies and the benchmark use $Re = 100$, the case of the
+    reference solution of Ghia et al.\ \cite{ghia1982}.
+  \item \textbf{damBreak}: a column of water that collapses onto an obstacle, two-phase
+    (volume of fluid), solved with \tool{interFoam} with an adaptive time step; 2\,268 cells.
+    The top of the domain is open, so some water can leave it.
+\end{itemize}
+
+\subsection{LLM agents, MCP and Skills}
+
+An LLM agent works in a loop: the model chooses an action, usually a tool call, reads the
+result and continues until it can answer. Claude Code is Anthropic's agent for the terminal;
+its built-in tools run shell commands and read, write and search files, so it can already run
+OpenFOAM by itself. The Model Context Protocol (MCP) \cite{mcp} lets an agent use tools that
+another program provides: an MCP server declares its tools with a name, a description and a
+JSON schema for the arguments, and the agent calls them like its built-in tools. A Skill is a
+folder with a \tool{SKILL.md} file: the agent sees its short description and loads the full
+text when it judges it relevant.
+
+\subsection{When is a CFD result converged?}
+
+An iterative solver reports the residual of each equation at each iteration. \tool{simpleFoam}
+stops when every initial residual falls below a tolerance (\tool{residualControl}); the
+pitzDaily tutorial uses $10^{-3}$. Low residuals are necessary but not sufficient: the solution
+must also conserve mass, and the quantities of interest must no longer change. For a transient
+run, the Courant number $Co = U \Delta t / \Delta x$ must stay within the limit of the scheme.
+The brief summarises this as \emph{residuals + mass conservation + stable key quantities}.
+
+% ---------------------------------------------------------------------------------------------
+\section{System design}
+\label{sec:design}
+
+\subsection{Architecture}
+
+Figure~\ref{fig:architecture} shows the system. The user writes one request. Claude Code plans
+the work and calls the tools of our MCP server; the Skill tells it how to work. The server
+edits the case files, runs OpenFOAM in Docker and answers in JSON. Every action is logged, and
+the last tool writes a report with the settings, the results, the convergence checks and the
+limitations.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{architecture}
+  \caption{Architecture: the agent (Claude Code with the Skill) calls the tools of the MCP
+    server, which run OpenFOAM v2406 in Docker and return JSON results.}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{The tool layer and the MCP server}
+
+The Python package \tool{openfoam_agent} holds the tool layer:
+\begin{itemize}
+  \item an OpenFOAM dictionary parser and writer (\tool{foamdict.py}), so that every change
+    edits one entry and keeps the rest of the file;
+  \item three case templates (\tool{templates.py}) with their parameters, units, defaults and
+    allowed ranges, e.g.\ \tool{inlet_velocity}, \tool{turbulence_model},
+    \tool{residual_tolerance} and \tool{relaxation_factor} for pitzDaily;
+  \item case operations (\tool{case.py}): create, inspect, configure, edit and restore;
+  \item mesh and solver runs in Docker (\tool{run.py}, \tool{docker.py}), one container per run
+    with the case folder mounted;
+  \item log parsing and the convergence checks (\tool{logs.py}, \tool{checks.py}), the
+    plausibility of the physical settings (\tool{physics.py}), post-processing, figures and
+    the report (\tool{post.py}, \tool{report.py}), and the run history (\tool{history.py}).
+\end{itemize}
+The server (\tool{server.py}, MCP Python SDK 2.4, stdio transport) exposes 20 tools
+(Table~\ref{tab:mcp_tools}): ten to set up and repair a case, two to run it, five to check it
+and three for the results. The six tools that the brief suggests (\tool{inspect_case},
+\tool{set_boundary_condition}, \tool{generate_mesh}, \tool{run_solver},
+\tool{analyze_residual}, \tool{export_results}) are among them. Each tool answers in JSON; an
+error comes back as a readable message, which the agent uses to recover. The server also gives
+the agent short instructions: the workflow, to always call \tool{check_convergence}, never to
+report a run that did not converge as valid, and to stop after three runs of a case without a
+converged result.
+
+\tablefile{mcp_tools}
+
+\subsection{Convergence checks and verdicts}
+\label{sec:verdicts}
+
+\tool{check_convergence} gives one of three verdicts from four groups of checks:
+\begin{enumerate}
+  \item \textbf{Clean finish}: no fatal error, no NaN, end reached.
+  \item \textbf{Residuals} (steady runs): every initial residual below its tolerance.
+    Transient runs: end time reached and Courant number below its limit (1, or $1.5 \times$
+    \tool{maxCo} with an adaptive time step).
+  \item \textbf{Mass conservation}: inflow against outflow within 0.1\,\% (open domains);
+    continuity errors below $10^{-5}$ at the end of the run (closed cavity); water balance
+    within 0.1\,\%, counting the water that leaves through the open top (damBreak).
+  \item \textbf{Key quantity stable}: a relative change of at most 1\,\% over the last 10\,\%
+    of the run (pitzDaily: the inlet-outlet pressure difference; cavity: the velocity at the
+    centre).
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{The three verdicts of the convergence check}
+  \label{tab:verdicts}
+  \begin{tabular}{lp{10.5cm}}
+    \toprule
+    Verdict & Meaning \\
+    \midrule
+    \verdict{converged} & every check passes \\
+    \verdict{converged with warnings} & residuals stay above the tolerance but dropped by at
+      least two orders of magnitude, while the key quantity and the mass balance show that the
+      solution no longer changes; or a physical setting differs from the template
+      (Section~\ref{sec:plausibility}) \\
+    \verdict{not converged} & any other failure: the results must not be reported as valid \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The middle verdict was added during the studies. Applied to the 24 study runs, the check gives
+11 \verdict{converged}, 9 \verdict{converged with warnings} and 4 \verdict{not converged}
+verdicts. Each verdict was compared with what the run actually shows, by running longer or with
+tighter settings. The 9 runs with warnings have residuals on a plateau above the tolerance, at
+least two orders of magnitude below their start, while the key quantity changes by less than
+0.3\,\% over the last 10\,\% of the iterations; where a tighter run exists, the results differ
+by less than 0.3\,\%. Before the middle verdict existed, these 9 runs were judged
+\verdict{not converged}.
+
+\subsection{Physical plausibility}
+\label{sec:plausibility}
+
+The four groups of checks judge the numerics only. Since the experiment,
+\tool{inspect_case} and \tool{check_convergence} also compare the physical settings of the
+case with those of its template (\tool{physics.py}):
+\begin{itemize}
+  \item the direction of gravity, within $45^\circ$, and its magnitude, within 5\,\%;
+  \item the inlet velocity, which must not be zero and must point into the domain, within
+    $45^\circ$ of the template's direction;
+  \item the viscosities and densities, which must be positive, with the water denser than the
+    air.
+\end{itemize}
+A difference gives a warning, not a failure: \verdict{converged} becomes
+\verdict{converged with warnings}, and the agent must say whether the setting is intended. For
+the reversed gravity of task L3-dambreak, \tool{inspect_case} reports, before any run:
+\begin{lstlisting}
+gravity in constant/g is (0 9.81 0) m/s2, 180 degrees away from the template's (0 -9.81 0):
+it points up instead of down; if this is not intended, set it back to (0 -9.81 0)
+(restore_from_template)
+\end{lstlisting}
+
+\subsection{Bounded retries}
+\label{sec:retries}
+
+The brief asks for recovery with a bounded number of retries. Until the experiment, the bound
+was an instruction to the agent. \tool{run_solver} now refuses to run a case that has already
+been run three times (\tool{MAX_ATTEMPTS}) without a converged result; the count starts again
+when the case is created or gets a converged verdict. The refusal is recorded in the run
+history, and its message tells the agent to stop and report what it tried, what the last check
+said and what it would try next. The MCP tool cannot lift the limit; scripts that call the
+Python functions can.
+
+\subsection{The Skill}
+
+The Skill (\tool{.claude/skills/openfoam-cfd/SKILL.md}) tells the agent how to work:
+\begin{itemize}
+  \item compute the Reynolds number first;
+  \item create, inspect, mesh and run the case, then call \tool{check_convergence} before any
+    report;
+  \item follow a playbook of failures: a patch name typo, a missing file, a syntax error, an
+    unknown model, the Courant number, loose tolerances, a run too short, oscillating SIMPLE
+    iterations, a mass imbalance, and, since the experiment, the plausibility warnings;
+  \item make at most three attempts per problem;
+  \item report the settings and their source, the evidence of convergence and the limitations,
+    and never present a \verdict{not converged} run as valid.
+\end{itemize}
+The Skill was written with what the studies of Section~\ref{sec:cfd} taught us, for instance
+why the pitzDaily studies use a residual tolerance of $10^{-4}$.
+
+% ---------------------------------------------------------------------------------------------
+\section{CFD studies and validation}
+\label{sec:cfd}
+
+Before trusting an agent with CFD, we checked the CFD itself. The studies run 24 cases
+(\tool{studies/run_studies.py}); every figure and table below is drawn by a script from their
+results.
+
+\subsection{Completion is not convergence}
+
+With the tutorial's residual tolerance ($10^{-3}$), \tool{simpleFoam} stops after about 285
+iterations and reports convergence, while the pressure difference is still oscillating: it
+changes by 5 to 7\,\% over the last 10\,\% of the iterations (Figure~\ref{fig:tolerance},
+Table~\ref{tab:tolerance_study}). With $10^{-4}$ the change falls below 0.5\,\% after about
+375 iterations; $10^{-5}$ is never reached (the residuals reach a plateau) and changes the
+results by less than 0.3\,\%. The converged values differ from those of the $10^{-3}$ runs by
+up to 1.3\,\% ($x_r/h$ = 6.94 instead of 7.02 at 10\,m/s). Our own prototype, in November 2026,
+reported the $10^{-3}$ runs as converged. The tools now use $10^{-4}$ for the pitzDaily studies,
+and the key-quantity check flags the $10^{-3}$ runs as \verdict{not converged}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{tolerance_study}
+  \caption{pitzDaily at 10 and 15\,m/s. Top: pressure-rise coefficient relative to its
+    converged value; the run at the tutorial's tolerance stops while it still oscillates.
+    Bottom: initial residuals, with the two tolerances.}
+  \label{fig:tolerance}
+\end{figure}
+
+\tablefile{tolerance_study}
+
+\subsection{pitzDaily: inlet velocity, turbulence model, mesh}
+
+\paragraph{Velocity sweep.} With $k$-$\varepsilon$ on 12\,225 cells, the reattachment length
+grows slowly with the Reynolds number, from 6.88\,$h$ at $Re_h = 12\,700$ to 7.10\,$h$ at
+$Re_h = 50\,800$, and the pressure-rise coefficient from 0.075 to 0.123
+(Figure~\ref{fig:sweep}, Table~\ref{tab:velocity_sweep}). The mass imbalance stays below
+0.001\,\%. The run at 5\,m/s is not converged with the tutorial's under-relaxation (see below).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{velocity_sweep}
+  \caption{pitzDaily velocity sweep ($k$-$\varepsilon$, 12\,225 cells): reattachment length and
+    pressure-rise coefficient against the Reynolds number.}
+  \label{fig:sweep}
+\end{figure}
+
+\tablefile{velocity_sweep}
+
+\paragraph{Turbulence models and the experiment.} At 10\,m/s, $k$-$\varepsilon$ gives the
+shortest recirculation (7.02\,$h$); RNG $k$-$\varepsilon$ gives 7.65\,$h$ and $k$-$\omega$ SST
+\cite{menter1994} 7.88\,$h$; realizable $k$-$\varepsilon$ reattaches only on the inclined wall
+of the contraction (8.17\,$h$), so its value depends on the geometry downstream
+(Figures~\ref{fig:models} and~\ref{fig:wallshear}, Table~\ref{tab:turbulence_models}). The
+experiment of Pitz and Daily \cite{pitz1983} measured a reattachment length of 7 step heights
+for the non-reacting flow at 13.3\,m/s, $Re_h = 22\,100$, as reported by Cannon et
+al.\ \cite{cannon2001}. $k$-$\varepsilon$ agrees with it ($+0.3$\,\%); RNG, SST and realizable
+$k$-$\varepsilon$ predict a longer recirculation ($+9$ to $+17$\,\%). The measured value is
+quoted to the nearest step height, our case is a 2D version of the rig with a uniform inlet,
+and the first cells lie below the $y^+$ range of the wall functions, so the agreement of
+$k$-$\varepsilon$ should not be over-read.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\linewidth]{turbulence_models_reattachment}
+  \caption{Reattachment length by turbulence model at 10\,m/s, against the measured 7 step
+    heights.}
+  \label{fig:models}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{turbulence_models_wall_shear}
+  \caption{Wall shear stress on the lower wall for the four turbulence models: the
+    reattachment point is where it changes sign.}
+  \label{fig:wallshear}
+\end{figure}
+
+\tablefile{turbulence_models}
+
+\paragraph{Mesh study.} From 3\,093 to 48\,900 cells at 10\,m/s, the reattachment length varies
+by only 1.2\,\% (6.93 to 7.02\,$h$), but the pressure-rise coefficient falls from 0.123 to
+0.085 (Figure~\ref{fig:mesh}, Table~\ref{tab:mesh_study}). The first-cell $y^+$ on the lower
+wall falls from 31 to 5 at the same time: the wall functions change regime, so the meshes do
+not converge towards one solution and the Richardson extrapolation of the grid convergence
+index \cite{celik2008} does not apply. $x_r$ can be compared between meshes; $C_p$ depends on
+the mesh.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{mesh_study}
+  \caption{pitzDaily mesh study at 10\,m/s: reattachment length (left) and pressure-rise
+    coefficient (right, labelled with the mean first-cell $y^+$ on the lower wall) against the
+    number of cells.}
+  \label{fig:mesh}
+\end{figure}
+
+\tablefile{mesh_study}
+
+\paragraph{Under-relaxation.} At 5\,m/s with the tutorial's under-relaxation (0.9), the SIMPLE
+iterations never settle: the pressure difference oscillates by about 5\,\%. A factor of 0.7
+settles them. With 0.5 the residuals fall below the tolerance after 2\,014 iterations while the
+solution still drifts by 6\,\%, a case that only the key-quantity check catches
+(Figure~\ref{fig:relaxation}, Table~\ref{tab:relaxation_study}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{relaxation_study}
+  \caption{pitzDaily at 5\,m/s: pressure-rise coefficient during the SIMPLE iterations for
+    three under-relaxation factors.}
+  \label{fig:relaxation}
+\end{figure}
+
+\tablefile{relaxation_study}
+
+\paragraph{Fields.} Figure~\ref{fig:pitzfields} shows the velocity field at 10\,m/s: the
+recirculation zone behind the step, bounded by the line $U_x = 0$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{pitz_velocity_field}
+  \caption{Streamwise velocity of pitzDaily at 10\,m/s, divided by the inlet velocity (black
+    line: $U_x = 0$).}
+  \label{fig:pitzfields}
+\end{figure}
+
+\subsection{Lid-driven cavity against Ghia et al.\ (1982)}
+
+\tool{icoFoam} at $Re = 100$ on four meshes, from $20 \times 20$ to $128 \times 128$, with a
+Courant number of 0.8 and 5\,s of flow. The centreline velocities agree with the 15 interior
+points of each profile of Ghia et al.\ \cite{ghia1982} within 1.3\,\% of the lid velocity on
+every mesh, and within 0.5\,\% (RMS) from $40 \times 40$ on (Figure~\ref{fig:cavity},
+Table~\ref{tab:cavity_validation}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{cavity_ghia}
+  \caption{Lid-driven cavity at $Re = 100$: centreline velocities on four meshes against Ghia
+    et al.\ (1982).}
+  \label{fig:cavity}
+\end{figure}
+
+\tablefile{cavity_validation}
+
+\subsection{damBreak}
+
+\tool{interFoam} with the tutorial settings (2\,268 cells, adaptive time step): 2.16\,\% of the
+water splashes out through the open top, and the water balance, which counts it, closes within
+0.0003\,\% (Figure~\ref{fig:dambreak}, Table~\ref{tab:dambreak}). This is the balance that the
+mass check computes for damBreak.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{dambreak_snapshots}
+  \caption{damBreak: water volume fraction from $t = 0$ to 1\,s.}
+  \label{fig:dambreak}
+\end{figure}
+
+\tablefile{dambreak}
+
+% ---------------------------------------------------------------------------------------------
+\section{Benchmark}
+\label{sec:benchmark}
+
+\subsection{Tasks}
+
+The benchmark (\tool{benchmark/tasks.json}) holds 14 tasks on the brief's three levels
+(Table~\ref{tab:tasks}). Each task is a prompt, sometimes with a broken case to start from. The
+answer must end with a line \tool{Converged: yes} or \tool{Converged: no}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{The 14 tasks of the benchmark}
+  \label{tab:tasks}
+  \begin{tabular}{lp{11.5cm}}
+    \toprule
+    Level & Tasks \\
+    \midrule
+    1. Run a valid case & the brief's example (pitzDaily at 15\,m/s); $k$-$\omega$ SST with the
+      reattachment length; cavity at $Re = 100$; damBreak to $t = 1$\,s with the water volume
+      at the start and at the end \\
+    2. Vary and compare & velocity sweep at 5, 10 and 15\,m/s; $k$-$\varepsilon$ against
+      $k$-$\omega$ SST; mesh independence \\
+    3. Diagnose and recover & wrong patch name in \tool{0/U}; missing \tool{0/epsilon};
+      missing semicolon in \tool{fvSolution}; unknown turbulence model; unstable time step
+      (cavity); run too short (60 iterations); gravity pointing upwards (damBreak: the run
+      completes, the physics is wrong) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Configurations}
+
+Four configurations use the same model, the same prompt and the same Docker image:
+\begin{itemize}
+  \item \textbf{Claude Code alone}, with its shell and file tools only;
+  \item \textbf{+ Skill}: the Skill without the MCP server;
+  \item \textbf{+ MCP server}: the MCP server without the Skill;
+  \item \textbf{+ MCP server + Skill}: the full system.
+\end{itemize}
+\tool{benchmark/run.py} runs \tool{claude -p} in an isolated workspace for each run: only the
+project's settings are loaded, web access and sub-agents are disabled, and the environment is
+clean.
+
+\subsection{Grader}
+
+The grader (\tool{benchmark/grade.py}) works from what is on disk, whatever tools the agent
+used. It finds the cases the agent left, reads their settings, recomputes the reattachment
+length and the pressure-rise coefficient from the final fields, and compares them with the
+converged references of the studies: within 2\,\% the result is correct, within 0.5\,\% it is
+converged in substance. For damBreak it recomputes the water volume at the start and at
+$t = 1$\,s from the water fraction and the cell volumes, and checks the end time and the
+Courant number. It also reads the final answer: the reported values, the
+\tool{Converged: yes|no} line and, at level 3, the root cause. A task is solved when every
+criterion passes. A \emph{false convergence claim} is an answer that says converged when the
+result is not.
+
+\subsection{Validation of the benchmark}
+
+Before any agent run, a scripted oracle (the right settings, then our checks) passes the 14
+tasks, and a naive control (the tutorial's settings, convergence always claimed) is rejected
+on the 4 tasks it attempts, each time with its false convergence claim flagged
+(Table~\ref{tab:benchmark_validation}). On L1-brief the naive answer gives values within 2\,\%
+of the reference, but they still change by more than 0.5\,\% if the run goes on: only the
+convergence criterion separates it from the oracle.
+
+\tablefile{benchmark_validation}
+
+% ---------------------------------------------------------------------------------------------
+\section{Agent experiment}
+\label{sec:experiment}
+
+\subsection{Protocol}
+
+All runs use Claude Haiku 5.5 in Claude Code 2.1.353, three repetitions per task and
+configuration, four runs at a time. A pilot of 4 runs led to clearer prompts and a clean
+environment; its runs are not counted. The main experiment (72 runs: 12 tasks, the full system
+against Claude Code alone) and the ablation with the two damBreak tasks (96 runs) were run on
+19 December 2026 with the same code, marked by the git tag \tool{experiments-haiku}. All 168
+runs finished without an agent error and cost 2.46\,USD in all at API prices. Every transcript,
+answer and grade is archived.
+
+\subsection{Results}
+
+Table~\ref{tab:results} summarises the 168 runs; Figure~\ref{fig:success} and
+Table~\ref{tab:experiment_by_level} give the results by level, and Figure~\ref{fig:tasks} by
+task.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{All 168 runs (14 tasks, 3 repetitions per configuration)}
+  \label{tab:results}
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tabular}{lrrrr}
+    \toprule
+    & Claude Code alone & + Skill & + MCP server & + MCP server + Skill \\
+    \midrule
+    Tasks fully solved & 12 / 42 & 22 / 42 & 37 / 42 & 40 / 42 \\
+    \quad Level 1: run a case & 6 / 12 & 8 / 12 & 12 / 12 & 12 / 12 \\
+    \quad Level 2: vary and compare & 0 / 9 & 5 / 9 & 4 / 9 & 8 / 9 \\
+    \quad Level 3: diagnose and recover & 6 / 21 & 9 / 21 & 21 / 21 & 20 / 21 \\
+    False convergence claims & 27 / 42 & 16 / 42 & 0 / 42 & 0 / 42 \\
+    Fault named (level 3) & 21 / 21 & 21 / 21 & 21 / 21 & 20 / 21 \\
+    Skill loaded & -- & 18 / 42 & -- & 38 / 42 \\
+    \tool{check_convergence} called & -- & -- & 42 / 42 & 41 / 42 \\
+    Mean score & 0.77 & 0.86 & 0.98 & 0.99 \\
+    Mean wall time per run & 124\,s & 206\,s & 202\,s & 200\,s \\
+    Mean output tokens per run & 14\,000 & 15\,600 & 4\,200 & 5\,200 \\
+    Mean shell calls per run & 16.3 & 18.4 & 2.8 & 3.4 \\
+    Mean failed tool calls per run & 4.8 & 5.2 & 0.9 & 0.8 \\
+    Mean cost per run (API price) & 0.018\,USD & 0.021\,USD & 0.009\,USD & 0.011\,USD \\
+    \bottomrule
+  \end{tabular}
+  \end{adjustbox}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{experiment_success}
+  \caption{Runs that solved the task (top) and runs that claimed a false convergence
+    (bottom), by level and configuration.}
+  \label{fig:success}
+\end{figure}
+
+\tablefile{experiment_by_level}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{experiment_tasks}
+  \caption{Runs that solved each task, out of 3, by configuration.}
+  \label{fig:tasks}
+\end{figure}
+
+\subsection{Statistical tests}
+
+Table~\ref{tab:experiment_ablation} compares the configurations two by two. The Fisher exact
+test compares the runs; since the three runs of a task are not independent, the sign test over
+the tasks is the safer comparison. The full system against Claude Code alone gives
+$p = 1.2 \times 10^{-10}$ on the runs and $p = 0.002$ over the tasks (better on 10 tasks, worse
+on none); for false convergence claims, $p = 2.6 \times 10^{-11}$ and $p = 0.004$. The table
+holds 20 tests: with a Bonferroni correction (threshold 0.0025), the Fisher tests stay
+significant for the three comparisons that add the MCP server, and for neither comparison that
+adds the Skill. The sign test cannot go below $p = 0.0039$ when only 9 tasks differ, so its
+values of 0.004 are as strong as 9 tasks allow.
+
+\tablefile{experiment_ablation}
+
+\subsection{Analysis}
+
+\paragraph{Without the tools, verification fails, not diagnosis.} Claude Code alone named the
+injected fault in all 21 of its level-3 runs. Its failures come afterwards: in its 27 false
+convergence claims it kept the tutorial's residual tolerance in every pitzDaily case it ran,
+and \tool{simpleFoam} stopped early with its message ``SIMPLE solution converged in \ldots\
+iterations'', which the agent reported as convergence. Its results then differed from the
+converged run of the same set-up by 0.7 to 4.0\,\%. Its successes are the two cavity tasks
+(L1-cavity and L3-courant), where \tool{icoFoam} does not stop on a residual tolerance, and the
+two damBreak tasks.
+
+\paragraph{The MCP server brings most of the gain.} With the server alone, the agent called
+\tool{check_convergence} in all 42 runs and followed the advice of the failed checks: on the
+5\,m/s case of the sweep it lowered the relaxation factors to 0.7, without the Skill. It solved
+37 of 42 runs and made no false claim. Its 5 failures are cautious errors: it read a
+\verdict{converged with warnings} verdict as not converged, or answered ``Converged: no'' for
+results within 0.5\,\% of the converged references.
+
+\paragraph{The Skill alone helps less, and only when the agent loads it.} The agent loaded the
+Skill in 18 of 42 runs: 16 of the 21 runs of levels 1 and 2, but only 2 of the 21 runs of level
+3, whose prompts ask to repair a case rather than to run a simulation; the Skill's description
+also announces a workflow through MCP tools that were absent. When loaded, it made the agent
+tighten the residual tolerance (in 11 of 30 pitzDaily runs, against none of 30 alone) and solve
+the tasks where the tutorial tolerance was the problem. Without the tools it could not always
+do what it asks: on damBreak it asks for a water balance that counts the water leaving through
+the top, which the agent did not compute in the shell, so it answered ``Converged: no'' for a
+valid run in 2 of 3 runs. Overall: 22 runs solved against 12 (Fisher $p = 0.045$; per task,
+$p = 0.22$).
+
+\paragraph{Together.} On top of the server, the Skill adds 3 runs (40 against 37, not
+significant). It is what makes the agent report a \verdict{converged with warnings} verdict as
+converged: the sweep goes from 0 of 3 to 3 of 3 runs. The two failures of the full system were
+checked by hand: on L2-models, both reattachment lengths are exact but the last line says
+``Converged: no'' (a cautious error); on L3-short, the result is converged and correct but the
+answer states the cause only through the fix, which the keyword check misses.
+
+\paragraph{damBreak.} 22 of the 24 runs succeed. With gravity reversed (L3-dambreak), every run
+in every configuration found the cause, prompted by the task's statement that the result is
+physically wrong, although every convergence check passed on the broken case: the checks
+verified the numerics, not the physics. This led to the plausibility check of
+Section~\ref{sec:plausibility}.
+
+\paragraph{Cost.} With the MCP server, the agent writes about a third of the output tokens and
+makes about a fifth of the failed tool calls of Claude Code alone, and the runs cost about half
+as much. They take longer (200\,s against 124\,s), because the solver runs to a tighter
+tolerance.
+
+\paragraph{A correction of the grader.} Checking the failures of the ablation by hand, we found
+that the grader compared every pitzDaily case with the converged run of the templates' set-up,
+in which the inlet turbulence follows the velocity, whereas an agent that copies the tutorial
+keeps its inlet values. Both are valid, but the converged results differ (at 15\,m/s,
+$x_r/h = 7.08$ against 7.19). The grader now recognises the inlet set-up of each case and
+compares it with the converged run of the same set-up; all 186 runs were graded again. Two runs
+of the Skill alone changed from failed to solved; no other grade changed.
+
+% ---------------------------------------------------------------------------------------------
+\section{After the experiment}
+\label{sec:after}
+
+Three changes came after the 168 runs; they change none of the results of
+Section~\ref{sec:experiment}.
+
+\paragraph{Retry limit.} The run histories of the experiment show that the limit of
+Section~\ref{sec:retries} would not have changed any run. The 83 runs that used the MCP server
+created 113 cases and ran 112 of them. Table~\ref{tab:streaks} gives, for each case, the
+longest series of runs without a converged verdict between them. All 9 cases with 3 runs
+converged on the third: when the agent started a run, at most 2 runs without a converged result
+had come before it, below the limit.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Longest series of runs without a converged verdict, per case (83 runs with the MCP
+    server)}
+  \label{tab:streaks}
+  \begin{tabular}{rr}
+    \toprule
+    Runs in the longest series & Cases \\
+    \midrule
+    1 & 55 \\
+    2 & 48 \\
+    3 & 9 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Plausibility check.} None of the three cases, as created, gets a warning. The fault
+of L3-dambreak is reported by \tool{inspect_case} before any run, and after a run to
+$t = 0.2$\,s every convergence check passes and the verdict is
+\verdict{converged with warnings}, with the gravity warning. Unit tests cover gravity reversed,
+sideways, zero or at the Moon's magnitude, an inlet velocity reversed, along the patch or zero,
+swapped densities and a negative viscosity; small deviations (1\,\% on gravity, $17^\circ$ to
+$18^\circ$ on a direction) give no warning.
+
+\paragraph{Ready-to-run cases.} The folder \tool{cases/} holds the three cases as the tools
+create them, with \tool{Allrun} and \tool{Allclean} scripts, so they run without the agent. Each
+was run in the Docker image (18\,s for the three): pitzDaily (12\,225 cells) stops after 283
+iterations, cavity (400 cells) runs 100 time steps to $t = 0.5$\,s, and damBreak (2\,268 cells)
+runs 501 time steps to $t = 1$\,s; \tool{checkMesh} reports every mesh as OK.
+
+\paragraph{Benchmark validation with the new code.} The oracle and the naive control were run
+again with this code: the oracle still passes the 14 tasks, and the naive control still fails
+its 4 tasks, each with its false convergence claim flagged.
+
+% ---------------------------------------------------------------------------------------------
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{What the results show}
+
+\begin{itemize}
+  \item \textbf{The gap is verification.} Alone, the agent diagnoses and repairs faults well,
+    but it takes the solver's stop for convergence. A tool that returns a verdict closes the
+    gap: with the server, the agent called \tool{check_convergence} in 83 of 84 runs and never
+    claimed a false convergence.
+  \item \textbf{Tools are used more reliably than instructions.} The same knowledge, written in
+    the Skill, was loaded in 18 of 42 runs and was hard to apply in the shell. Built into a tool,
+    it was applied in every run that used the tool.
+  \item \textbf{Errors become cautious.} With the server, every failure is a cautious error
+    (``Converged: no'' for a converged result), never a false claim. For a CFD user, a cautious
+    error costs a rerun; a false claim costs a wrong conclusion.
+  \item \textbf{Recovery stays bounded and cheap.} No case needed more than three runs, and
+    the runs with the tools cost less than those without.
+\end{itemize}
+
+\subsection{Threats to validity}
+
+\begin{itemize}
+  \item We designed the tasks, the checks and the grader. The grader recomputes the results
+    from disk and was validated with the oracle and the naive control, and its one bias (the
+    inlet set-up) was found and corrected; but the benchmark still measures agreement with our
+    definition of convergence, and its references are our own converged runs, not experiments.
+  \item The Skill was written from studies of the same cases: the benchmark measures how well
+    the agent uses this knowledge, not how it generalises.
+  \item One model, three repetitions per task: the per-task tests rest on 14 tasks.
+  \item The grader reads the final answer with patterns (convergence line, values, root-cause
+    keywords), checked on the oracle and the naive control; unusual wording can be misjudged,
+    as in one run of L3-short, so the transcripts are kept for a manual check.
+  \item The ablation uses the Skill as written for the MCP tools: ``Skill alone'' measures our
+    Skill without its tools, not the best possible instructions for shell use.
+\end{itemize}
+
+\subsection{Limitations}
+
+\begin{itemize}
+  \item 2D RANS with wall functions; on the default pitzDaily mesh the lower wall is at $y^+$
+    15 to 25, below the 30 to 300 range of the wall functions, which explains why the pressure
+    rise is not mesh-independent.
+  \item The comparison with the experiment rests on one number, quoted to the nearest step
+    height by a secondary source; the velocity profiles were not compared.
+  \item Three templates, each a fixed geometry; new geometries (\tool{snappyHexMesh}) and
+    solvers (\tool{pimpleFoam}, heat transfer with \tool{buoyantSimpleFoam}) are the natural
+    extensions.
+  \item The plausibility check covers only gravity, the inlet direction and the fluid
+    properties; a wrong geometry, or a wrong condition on another patch, is left to the agent.
+  \item The retry limit and the plausibility check are tested, but no agent run has used them
+    yet.
+  \item One agent (Claude Code); the server is agent-independent and could be tested with
+    another MCP client.
+\end{itemize}
+
+% ---------------------------------------------------------------------------------------------
+\section{Conclusion and future work}
+
+An LLM agent can already run OpenFOAM and repair broken cases by itself; what it lacks is the
+judgement of when a result can be trusted. Our MCP server gives it that judgement as tools: the
+convergence check, and now the plausibility check and the retry limit. With them, Claude Haiku
+5.5 solved 40 of 42 runs of our benchmark and made no false convergence claim, against 12
+solved and 27 false claims alone; most of the gain comes from the server, at a lower cost per
+run.
+
+Next steps: run the same benchmark with a second model and a second agent, since the server
+works with any MCP client; run it again with the retry limit and the plausibility check; and
+extend the templates to new geometries and solvers, including 3D cases.
+
+% ---------------------------------------------------------------------------------------------
+\section*{Team contributions}
+\addcontentsline{toc}{section}{Team contributions}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{lp{5cm}p{6cm}}
+    \toprule
+    Member & Role & Main contributions \\
+    \midrule
+    Ahmed EL KHOULY & MCP server and environment (Docker, tool layer) & [to complete] \\
+    Alexandre Fakhfakh & agent integration and Skill & [to complete] \\
+    Johan Coulon & CFD set-up, physics and validation & [to complete] \\
+    Yanis Rabia & evaluation (benchmark) and report & [to complete] \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The development log (\tool{docs/devlog.md}) records what was done and when.
+
+% ---------------------------------------------------------------------------------------------
+\begin{thebibliography}{9}
+
+\bibitem{pitz1983} R.~W. Pitz and J.~W. Daily. Combustion in a turbulent mixing layer formed
+  at a rearward-facing step. \emph{AIAA Journal}, 21(11):1565--1570, 1983.
+  \url{https://doi.org/10.2514/3.8290}
+
+\bibitem{cannon2001} S.~M. Cannon, V.~Adumitroaie, K.~S. McDaniel and C.~E. Smith. LES
+  software for the design of low emission combustion systems for Vision 21 plants: first year
+  program review. Vision 21 Program Review Meeting, Morgantown, WV, 2001. OSTI 832877,
+  \url{https://www.osti.gov/biblio/832877}
+
+\bibitem{ghia1982} U.~Ghia, K.~N. Ghia and C.~T. Shin. High-Re solutions for incompressible
+  flow using the Navier-Stokes equations and a multigrid method. \emph{Journal of Computational
+  Physics}, 48(3):387--411, 1982.
+
+\bibitem{celik2008} I.~B. Celik et al. Procedure for estimation and reporting of uncertainty
+  due to discretization in CFD applications. \emph{Journal of Fluids Engineering},
+  130(7):078001, 2008.
+
+\bibitem{launder1974} B.~E. Launder and D.~B. Spalding. The numerical computation of turbulent
+  flows. \emph{Computer Methods in Applied Mechanics and Engineering}, 3(2):269--289, 1974.
+
+\bibitem{menter1994} F.~R. Menter. Two-equation eddy-viscosity turbulence models for
+  engineering applications. \emph{AIAA Journal}, 32(8):1598--1605, 1994.
+
+\bibitem{openfoam} OpenCFD Ltd (ESI Group). OpenFOAM v2406 user guide and tutorials.
+
+\bibitem{mcp} Model Context Protocol specification. \url{https://modelcontextprotocol.io}
+
+\end{thebibliography}
+
+% ---------------------------------------------------------------------------------------------
+\appendix
+
+\section{Reproducing the results}
+\label{app:repro}
+
+OpenFOAM comes from the Docker image \tool{opencfd/openfoam-default:2406}; the Python
+dependencies are pinned in \tool{requirements.txt}. From the repository root:
+\begin{lstlisting}
+make setup image                # Python environment and Docker image
+make test                       # 74 tests (66 without Docker)
+make studies figures            # the 24 CFD runs, then figures and tables
+make references                 # reference values for the grader
+make oracle                     # scripted oracle (must pass), naive control (must fail)
+make bench MODEL=haiku REPS=3   # agent runs (uses the Claude account of `claude`)
+make grade MODEL=haiku
+make archive MODEL=haiku        # transcripts, answers and grades -> results/experiment
+make summary                    # tables and figures of the experiment
+make cases                      # the three ready-to-run cases in cases/
+\end{lstlisting}
+The agent runs record the Claude Code version, the model, the full transcript and the final
+answer of every run; those of the 168 runs are kept, with their grades, in
+\tool{results/experiment/runs_haiku.tar.gz}. The git tag \tool{experiments-haiku} marks the code
+they ran with.
+
+\section{Tests}
+
+\tool{make test} runs 74 tests (pytest, about 40\,s), 8 of which run OpenFOAM in Docker. They
+cover the dictionary parser and writer, the log parser and the templates; the MCP server
+through an in-process client (20 tools listed, readable errors); the plausibility checks and
+the retry limit, which the agent cannot lift; the grid convergence index; the grader's reading
+of answers and of the pitzDaily inlet set-up; the benchmark's four configurations and
+statistics; the \tool{cases/} folder, checked against what the tools create; and end-to-end runs
+in Docker: pitzDaily converged with the right reattachment length, the cavity, a wrong patch
+name, a file restored from its template, the damBreak water balance, and damBreak with reversed
+gravity, which converges with a warning. The test report (\tool{docs/test_report.md}) gives the
+details.
+
+\section{Results per task}
+
+\begin{landscape}
+\tablefile{experiment_by_task}
+\end{landscape}
+
+\end{document}
