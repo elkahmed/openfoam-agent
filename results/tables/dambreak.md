@@ -1,7 +1,7 @@
 **damBreak demonstration run (tutorial settings)**
 
 | quantity | value |
-|---|---:|
+|---|---|
 | cells | 2 268 |
 | time steps (adaptive) | 501 |
 | end time (s) | 1 |

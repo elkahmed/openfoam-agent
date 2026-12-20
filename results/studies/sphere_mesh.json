@@ -1,0 +1,127 @@
+[
+ {
+  "case": "sphere_Re100_L2",
+  "template": "sphere",
+  "parameters": {
+   "surface_level": 2
+  },
+  "cells": 18875,
+  "status": "completed",
+  "time_steps": 152,
+  "solver_message": "SIMPLE solution converged in 152 iterations",
+  "last_time": 152.0,
+  "converged": true,
+  "verdict": "CONVERGED: all checks passed",
+  "warnings": [],
+  "checks": {
+   "solver finished cleanly": true,
+   "residuals below tolerance": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 8.71601644927189e-09,
+  "drag_coefficient": 1.14731,
+  "reynolds_number": 100.0,
+  "wake_length_over_d": 0.6011,
+  "min_axial_velocity_over_U": -0.0722,
+  "cd_standard_curve": 1.0870171641572397,
+  "cd_error_vs_standard_curve": 0.05546631445282202,
+  "execution_time_s": 37.25,
+  "iterations": 152,
+  "wall_time_s": 63.8
+ },
+ {
+  "case": "sphere_Re100_L3",
+  "template": "sphere",
+  "parameters": {
+   "surface_level": 3
+  },
+  "cells": 25919,
+  "status": "completed",
+  "time_steps": 148,
+  "solver_message": "SIMPLE solution converged in 148 iterations",
+  "last_time": 148.0,
+  "converged": true,
+  "verdict": "CONVERGED: all checks passed",
+  "warnings": [],
+  "checks": {
+   "solver finished cleanly": true,
+   "residuals below tolerance": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 0.0,
+  "drag_coefficient": 1.10873,
+  "reynolds_number": 100.0,
+  "wake_length_over_d": 0.6279,
+  "min_axial_velocity_over_U": -0.1089,
+  "cd_standard_curve": 1.0870171641572397,
+  "cd_error_vs_standard_curve": 0.019974694566662343,
+  "execution_time_s": 56.33,
+  "iterations": 148,
+  "wall_time_s": 87.9
+ },
+ {
+  "case": "sphere_Re100_L4",
+  "template": "sphere",
+  "parameters": {
+   "surface_level": 4
+  },
+  "cells": 58787,
+  "status": "completed",
+  "time_steps": 142,
+  "solver_message": "SIMPLE solution converged in 142 iterations",
+  "last_time": 142.0,
+  "converged": true,
+  "verdict": "CONVERGED: all checks passed",
+  "warnings": [],
+  "checks": {
+   "solver finished cleanly": true,
+   "residuals below tolerance": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 1.3600467056047233e-07,
+  "drag_coefficient": 1.1029,
+  "reynolds_number": 100.0,
+  "wake_length_over_d": 0.8002,
+  "min_axial_velocity_over_U": -0.1332,
+  "cd_standard_curve": 1.0870171641572397,
+  "cd_error_vs_standard_curve": 0.014611393790708194,
+  "execution_time_s": 128.27,
+  "iterations": 142,
+  "wall_time_s": 183.6
+ },
+ {
+  "case": "sphere_Re100_L5",
+  "template": "sphere",
+  "parameters": {
+   "surface_level": 5,
+   "nu": 0.01
+  },
+  "cells": 251319,
+  "status": "completed",
+  "time_steps": 185,
+  "solver_message": "SIMPLE solution converged in 185 iterations",
+  "last_time": 185.0,
+  "converged": true,
+  "verdict": "CONVERGED: all checks passed",
+  "warnings": [],
+  "checks": {
+   "solver finished cleanly": true,
+   "residuals below tolerance": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 6.149122710869879e-06,
+  "drag_coefficient": 1.10097,
+  "reynolds_number": 100.0,
+  "wake_length_over_d": 0.8501,
+  "min_axial_velocity_over_U": -0.1376,
+  "cd_standard_curve": 1.0870171641572397,
+  "cd_error_vs_standard_curve": 0.012835892847725017,
+  "execution_time_s": 1001.52,
+  "iterations": 185,
+  "wall_time_s": 1265.8
+ }
+]

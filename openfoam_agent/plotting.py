@@ -108,13 +108,14 @@ def reference_line(ax, y: float, label: str, horizontal: bool = True, x_text=Non
 
 
 def save(fig, path_stem, formats=("png", "pdf")) -> list[str]:
-    """Save a figure as PNG (for screens) and PDF (vector, for the report)."""
+    """Save a figure as PNG (for screens) and PDF (vector, for the report). The PDF carries no
+    creation date, so that drawing the same figure again gives the same file."""
     path_stem = Path(path_stem)
     path_stem.parent.mkdir(parents=True, exist_ok=True)
     out = []
     for ext in formats:
         p = path_stem.with_suffix("." + ext)
-        fig.savefig(p)
+        fig.savefig(p, metadata={"CreationDate": None} if ext == "pdf" else None)
         out.append(str(p))
     plt.close(fig)
     return out
