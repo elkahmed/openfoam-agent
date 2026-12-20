@@ -28,6 +28,13 @@ LABEL = {"baseline": "Claude Code alone", "skill_only": "Claude Code + Skill",
 COLOR = {"baseline": "#9c9c9c", "skill_only": pl.SERIES[1], "mcp_only": pl.SERIES[2],
          "mcp": pl.SERIES[0], "oracle": pl.SERIES[3]}
 ORDER = ("baseline", "skill_only", "mcp_only", "mcp", "oracle")
+#: prefix of the tables, figures and JSON files written (--prefix): "experiment" for the first
+#: experiment, another name for a later one, so that the first one's files are kept
+PREFIX = "experiment"
+
+
+def json_name(name: str) -> str:
+    return f"{name}.json" if PREFIX == "experiment" else f"{PREFIX}_{name}.json"
 #: (A, B, what A vs B measures): the main comparison, then the ablation
 COMPARISONS = (("mcp", "baseline", "MCP server and Skill vs Claude Code alone"),
                ("mcp_only", "baseline", "MCP server alone vs Claude Code alone"),
@@ -130,7 +137,7 @@ def tables(grades: list[dict], conds: list[str], tasks: list, models: list[str])
                          mean([g.get("turns") for g in gs]), mean([g.get("tool_calls") for g in gs]),
                          mean([g.get("solver_runs") for g in gs]),
                          mean([g.get("wall_time_s") for g in gs]), mean([g.get("cost_usd") for g in gs])])
-    write_table("experiment_by_task",
+    write_table(f"{PREFIX}_by_task",
                 ["task", "level", "agent", "runs", "success rate", "mean score",
                  "false convergence claims", "turns", "tool calls", "solver runs", "wall time (s)",
                  "cost (USD)"], rows,
@@ -165,12 +172,12 @@ def tables(grades: list[dict], conds: list[str], tasks: list, models: list[str])
                  f"{s['sign_test_p']:.2g}); they give fewer false convergence claims on {tf[0]} "
                  f"tasks, more on {tf[1]} and as many on {tf[2]} (p = {f['sign_test_p']:.2g}).")
     if comps:
-        (OUT / "tests.json").write_text(json.dumps(
+        (OUT / json_name("tests")).write_text(json.dumps(
             {"comparisons": [{"a": a, "b": b, "what": what, **t} for a, b, what, t in comps],
              **({"success": comps[0][3]["success"],
                  "false_convergence_claim": comps[0][3]["false_convergence_claim"]}
                 if comps[0][:2] == ("mcp", "baseline") else {})}, indent=1))
-    write_table("experiment_by_level",
+    write_table(f"{PREFIX}_by_level",
                 ["level", "agent", "runs", "success rate", "mean score", "false convergence claims",
                  "wall time (s)", "cost (USD)"], lrows,
                 f"Agent benchmark per level ({', '.join(models)})", notes)
@@ -184,7 +191,7 @@ def tables(grades: list[dict], conds: list[str], tasks: list, models: list[str])
                 arows.append([what if key == "success" else "", measure,
                               f"{r[a][0]}/{sum(r[a])}", f"{r[b][0]}/{sum(r[b])}", r["fisher_p"],
                               " / ".join(str(n) for n in r[name]), r["sign_test_p"]])
-        write_table("experiment_ablation",
+        write_table(f"{PREFIX}_ablation",
                     ["comparison (A vs B)", "measure", "runs A", "runs B", "Fisher p (runs)",
                      "tasks where A is better / worse / equal", "sign test p (tasks)"], arows,
                     f"What the MCP server and the Skill each bring ({', '.join(models)})",
@@ -224,7 +231,7 @@ def figures(grades: list[dict], conds: list[str], tasks: list) -> None:
     fig.legend(loc="upper left", ncol=len(conds), bbox_to_anchor=(0.01, 1.0), frameon=False,
                fontsize=8)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    pl.save(fig, FIG / "experiment_success")
+    pl.save(fig, FIG / f"{PREFIX}_success")
     # per-task score, dot plot
     ids = [t[1] for t in tasks]
     fig, ax = plt.subplots(figsize=(6.4, 0.5 * len(ids) + 1.2))
@@ -243,7 +250,7 @@ def figures(grades: list[dict], conds: list[str], tasks: list) -> None:
     ax.grid(axis="y", visible=False)
     ax.legend(loc="lower left", ncol=2 if len(conds) > 2 else len(conds), bbox_to_anchor=(0, 1.0))
     fig.tight_layout()
-    pl.save(fig, FIG / "experiment_scores")
+    pl.save(fig, FIG / f"{PREFIX}_scores")
     if len(conds) < 3:
         return
     # runs that solved each task, per configuration: one cell per task and configuration
@@ -276,7 +283,7 @@ def figures(grades: list[dict], conds: list[str], tasks: list) -> None:
         side.set_visible(False)
     ax.set_title("Runs that solved each task", loc="left", pad=28)
     fig.tight_layout()
-    pl.save(fig, FIG / "experiment_tasks")
+    pl.save(fig, FIG / f"{PREFIX}_tasks")
 
 
 def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) -> None:
@@ -298,23 +305,23 @@ def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) ->
         stats[label] = t
         for c in ("baseline", "mcp"):
             cg = [g for g in gs if g["condition"] == c]
-            rows.append([label, LABEL[c], len(cg), sum(bool(g["success"]) for g in cg),
+            rows.append([label, "with MCP server + Skill" if c == "mcp" else "alone", len(cg), sum(bool(g["success"]) for g in cg),
                          sum(bool(g["false_convergence_claim"]) for g in cg),
                          mean([g.get("cost_usd") for g in cg]), mean([g.get("wall_time_s") for g in cg]),
                          t["success"]["fisher_p"] if c == "mcp" else None,
                          " / ".join(map(str, t["success"]["tasks_better_worse_equal"]))
                          if c == "mcp" else "",
                          t["success"]["sign_test_p"] if c == "mcp" else None])
-    (OUT / "models.json").write_text(json.dumps({"tasks": sorted(common), "comparisons": stats},
+    (OUT / json_name("models")).write_text(json.dumps({"tasks": sorted(common), "comparisons": stats},
                                                 indent=1))
-    write_table("experiment_models",
-                ["model", "agent", "runs", "solved", "false convergence claims", "cost per run (USD)",
+    write_table(f"{PREFIX}_models",
+                ["agent and model", "configuration", "runs", "solved", "false convergence claims", "cost per run (USD)",
                  "wall time per run (s)", "Fisher p (solved)", "tasks better / worse / equal",
                  "sign test p (tasks)"], rows,
-                f"The same benchmark with three models ({len(common)} tasks, 3 runs each)",
-                "Fisher exact test on the runs and sign test on the tasks (ties left out), MCP "
-                "server and Skill against Claude Code alone with the same model. The per-task "
-                "columns compare the tasks solved.")
+                f"The same benchmark with several agents and models ({len(common)} tasks)",
+                "Fisher exact test on the runs and sign test on the tasks (ties left out): the "
+                "agent with the MCP server and Skill against the same agent and model alone. "
+                "The per-task columns compare the tasks solved.")
     labels = list(groups)
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.9))
     x = np.arange(len(labels))
@@ -326,7 +333,9 @@ def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) ->
                 cg = [g for g in groups[label] if g["condition"] == c and g["task"] in common]
                 vals.append(100 * sum(bool(g[key]) for g in cg) / len(cg) if cg else 0)
             pos = x + (i - 0.5) * 0.36
-            ax.bar(pos, vals, width=0.32, color=COLOR[c], label=LABEL[c] if key == "success" else None)
+            ax.bar(pos, vals, width=0.32, color=COLOR[c],
+                   label=("with MCP server + Skill" if c == "mcp" else "agent alone")
+                   if key == "success" else None)
             for px, v in zip(pos, vals):
                 ax.annotate(f"{v:.0f}", (px, v), xytext=(0, 2), textcoords="offset points",
                             ha="center", fontsize=7, color=pl.INK)
@@ -336,8 +345,8 @@ def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) ->
         ax.grid(axis="x", visible=False)
     fig.legend(loc="upper left", ncol=2, bbox_to_anchor=(0.01, 1.0), frameon=False, fontsize=8)
     fig.tight_layout(rect=(0, 0, 1, 0.9))
-    pl.save(fig, FIG / "experiment_models")
-    print((ROOT / "results" / "tables" / "experiment_models.md").read_text())
+    pl.save(fig, FIG / f"{PREFIX}_models")
+    print((ROOT / "results" / "tables" / f"{PREFIX}_models.md").read_text())
 
 
 def main(argv=None) -> None:
@@ -349,7 +358,11 @@ def main(argv=None) -> None:
                     help="paths are LABEL=FOLDER[+FOLDER...]: compare the models (or tool "
                          "versions)")
     ap.add_argument("--tasks", nargs="+", help="with --models: keep only these tasks")
+    ap.add_argument("--prefix", default="experiment",
+                    help="prefix of the files written (default: experiment, the first experiment)")
     args = ap.parse_args(argv)
+    global PREFIX
+    PREFIX = args.prefix
     if args.models:
         groups = {}
         for spec in map(str, args.paths):
@@ -366,15 +379,15 @@ def main(argv=None) -> None:
     if args.validation:
         validation(grades)
         return
-    (OUT / "grades.json").write_text(json.dumps(grades, indent=1, default=str))
+    (OUT / json_name("grades")).write_text(json.dumps(grades, indent=1, default=str))
     models = sorted({g["model"] for g in grades if g.get("model")})
     conds = [c for c in ORDER if any(g["condition"] == c for g in grades)]
     tasks = sorted({(g["level"], g["task"]) for g in grades})
     comps = tables(grades, conds, tasks, models)
     figures(grades, conds, tasks)
-    print((ROOT / "results" / "tables" / "experiment_by_level.md").read_text())
+    print((ROOT / "results" / "tables" / f"{PREFIX}_by_level.md").read_text())
     if len(comps) > 1:
-        print((ROOT / "results" / "tables" / "experiment_ablation.md").read_text())
+        print((ROOT / "results" / "tables" / f"{PREFIX}_ablation.md").read_text())
 
 
 if __name__ == "__main__":
