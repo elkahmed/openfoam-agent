@@ -322,6 +322,22 @@ def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) ->
                 "Fisher exact test on the runs and sign test on the tasks (ties left out): the "
                 "agent with the MCP server and Skill against the same agent and model alone. "
                 "The per-task columns compare the tasks solved.")
+    # per task: runs solved by each agent and model, alone and with the MCP server and Skill
+    head, body = ["task", "level"], []
+    for label in groups:
+        head += [f"{label}: alone", f"{label}: with MCP + Skill"]
+    level = {g["task"]: g.get("level") for gs in groups.values() for g in gs}
+    for task in sorted(common, key=lambda k: (level.get(k) or 0, k)):
+        row = [task, level.get(task)]
+        for gs in groups.values():
+            for c in ("baseline", "mcp"):
+                cg = [g for g in gs if g["task"] == task and g["condition"] == c]
+                row.append(f"{sum(bool(g['success']) for g in cg)}/{len(cg)}")
+        body.append(row)
+    write_table(f"{PREFIX}_models_by_task", head, body,
+                "Runs that solved each task, by agent and model",
+                "alone: the agent with its own tools; with MCP + Skill: plus our MCP server and "
+                "Skill.")
     labels = list(groups)
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.9))
     x = np.arange(len(labels))
@@ -380,10 +396,10 @@ def main(argv=None) -> None:
         validation(grades)
         return
     (OUT / json_name("grades")).write_text(json.dumps(grades, indent=1, default=str))
-    models = sorted({g["model"] for g in grades if g.get("model")})
+    model_names = sorted({g["model"] for g in grades if g.get("model")})
     conds = [c for c in ORDER if any(g["condition"] == c for g in grades)]
     tasks = sorted({(g["level"], g["task"]) for g in grades})
-    comps = tables(grades, conds, tasks, models)
+    comps = tables(grades, conds, tasks, model_names)
     figures(grades, conds, tasks)
     print((ROOT / "results" / "tables" / f"{PREFIX}_by_level.md").read_text())
     if len(comps) > 1:
