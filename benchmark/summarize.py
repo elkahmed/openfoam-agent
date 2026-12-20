@@ -2,6 +2,7 @@
 
     python -m benchmark.summarize /private/tmp/openfoam_bench/haiku [more folders]
     python -m benchmark.summarize --validation /private/tmp/openfoam_bench/oracle
+    python -m benchmark.summarize --models "Haiku 5.5=<folder>" "Sonnet 5.5=<folder>" ...
 
 Writes results/tables/experiment_*.{csv,md,tex}, results/figures/experiment_*.{png,pdf} and
 results/experiment/grades.json (all grades, for the report).
@@ -278,12 +279,86 @@ def figures(grades: list[dict], conds: list[str], tasks: list) -> None:
     pl.save(fig, FIG / "experiment_tasks")
 
 
+def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) -> None:
+    """The main comparison (Claude Code alone vs with the MCP server and Skill) for several
+    models, or several versions of the tools: one table and one figure. Each group is a label
+    and the grades of its runs; only the tasks that every group ran in both configurations are
+    kept (or `tasks_kept`)."""
+    common = None
+    for gs in groups.values():
+        have = {g["task"] for g in gs if g["condition"] == "mcp"} & \
+            {g["task"] for g in gs if g["condition"] == "baseline"}
+        common = have if common is None else common & have
+    if tasks_kept is not None:
+        common = (common or set()) & tasks_kept
+    rows, stats = [], {}
+    for label, gs in groups.items():
+        gs = [g for g in gs if g["task"] in common]
+        t = compare(gs, "mcp", "baseline")
+        stats[label] = t
+        for c in ("baseline", "mcp"):
+            cg = [g for g in gs if g["condition"] == c]
+            rows.append([label, LABEL[c], len(cg), sum(bool(g["success"]) for g in cg),
+                         sum(bool(g["false_convergence_claim"]) for g in cg),
+                         mean([g.get("cost_usd") for g in cg]), mean([g.get("wall_time_s") for g in cg]),
+                         t["success"]["fisher_p"] if c == "mcp" else None,
+                         " / ".join(map(str, t["success"]["tasks_better_worse_equal"]))
+                         if c == "mcp" else "",
+                         t["success"]["sign_test_p"] if c == "mcp" else None])
+    (OUT / "models.json").write_text(json.dumps({"tasks": sorted(common), "comparisons": stats},
+                                                indent=1))
+    write_table("experiment_models",
+                ["model", "agent", "runs", "solved", "false convergence claims", "cost per run (USD)",
+                 "wall time per run (s)", "Fisher p (solved)", "tasks better / worse / equal",
+                 "sign test p (tasks)"], rows,
+                f"The same benchmark with three models ({len(common)} tasks, 3 runs each)",
+                "Fisher exact test on the runs and sign test on the tasks (ties left out), MCP "
+                "server and Skill against Claude Code alone with the same model. The per-task "
+                "columns compare the tasks solved.")
+    labels = list(groups)
+    fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.9))
+    x = np.arange(len(labels))
+    for ax, key, title in ((axes[0], "success", "Runs that solved the task (%)"),
+                           (axes[1], "false_convergence_claim", "Runs claiming a false convergence (%)")):
+        for i, c in enumerate(("baseline", "mcp")):
+            vals = []
+            for label in labels:
+                cg = [g for g in groups[label] if g["condition"] == c and g["task"] in common]
+                vals.append(100 * sum(bool(g[key]) for g in cg) / len(cg) if cg else 0)
+            pos = x + (i - 0.5) * 0.36
+            ax.bar(pos, vals, width=0.32, color=COLOR[c], label=LABEL[c] if key == "success" else None)
+            for px, v in zip(pos, vals):
+                ax.annotate(f"{v:.0f}", (px, v), xytext=(0, 2), textcoords="offset points",
+                            ha="center", fontsize=7, color=pl.INK)
+        ax.set_xticks(x, [lab.replace(", ", "\n") for lab in labels], fontsize=8)
+        ax.set_ylim(0, 112)
+        ax.set_title(title, loc="left", fontsize=9)
+        ax.grid(axis="x", visible=False)
+    fig.legend(loc="upper left", ncol=2, bbox_to_anchor=(0.01, 1.0), frameon=False, fontsize=8)
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    pl.save(fig, FIG / "experiment_models")
+    print((ROOT / "results" / "tables" / "experiment_models.md").read_text())
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="+", type=Path)
     ap.add_argument("--validation", action="store_true",
                     help="oracle and naive runs (benchmark.oracle): write the validation table")
+    ap.add_argument("--models", action="store_true",
+                    help="paths are LABEL=FOLDER[+FOLDER...]: compare the models (or tool "
+                         "versions)")
+    ap.add_argument("--tasks", nargs="+", help="with --models: keep only these tasks")
     args = ap.parse_args(argv)
+    if args.models:
+        groups = {}
+        for spec in map(str, args.paths):
+            label, _, folders = spec.partition("=")     # several folders joined by "+"
+            groups[label] = [json.loads(p.read_text()) for folder in folders.split("+")
+                             for p in sorted(Path(folder).rglob("grade.json"))]
+        OUT.mkdir(parents=True, exist_ok=True)
+        models(groups, set(args.tasks) if args.tasks else None)
+        return
     grades = [json.loads(p.read_text()) for root in args.paths for p in sorted(root.rglob("grade.json"))]
     if not grades:
         raise SystemExit("no grade.json found: run benchmark.grade first")
