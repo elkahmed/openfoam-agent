@@ -223,3 +223,18 @@ def test_relaxation_of_u(tmp_path, relax, expected):
     # a run with another factor than the reference's is judged by continuing it
     assert relaxation_differs({"relaxation_U": expected}, {"relaxation_U": 0.9}) == (expected != 0.9)
     assert not relaxation_differs({"relaxation_U": 0.9}, {})       # 0.9 when the reference says nothing
+
+
+def test_last_result_skips_a_time_left_from_an_earlier_run(tmp_path):
+    """A case run to 204 iterations, then repaired and run again from 0 to 142: the result is
+    at 142, the folder 204 is left from the first run."""
+    import os
+    from benchmark.grade import last_result
+    for t, written in (("142", 2000), ("204", 1000)):
+        (tmp_path / t).mkdir()
+        (tmp_path / t / "U").write_text("")
+        os.utime(tmp_path / t / "U", (written, written))
+    assert last_result(tmp_path, ["142", "204"]) == "142"
+    os.utime(tmp_path / "204" / "U", (3000, 3000))        # a continued run: the largest is the last
+    assert last_result(tmp_path, ["142", "204"]) == "204"
+    assert last_result(tmp_path, []) is None

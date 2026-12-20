@@ -154,11 +154,22 @@ FREESTREAM_VELOCITY = {"freestreamVelocity": "freestreamValue", "freestream": "f
                        "inletOutlet": "inletValue"}
 
 
+def last_result(case: Path, results: list[str]) -> str | None:
+    """The time folder of the last run: the largest time, unless a smaller one was written
+    after it, i.e. the case was run again from the start and the largest is left from an
+    earlier run (one agent ran a broken case to 204 iterations, then the repaired one to 142)."""
+    if not results:
+        return None
+    written = {t: (case / t / "U").stat().st_mtime for t in results}
+    newest = max(results, key=lambda t: written[t])
+    return newest if written[newest] > written[results[-1]] + 1 else results[-1]
+
+
 def case_settings(case: Path, kind: str) -> dict:
     s: dict = {"path": str(case), "kind": kind}
     times = time_dirs(case)
     results = [t for t in times if float(t) > 0 and (case / t / "U").exists()]
-    s["latest_time"] = results[-1] if results else None
+    s["latest_time"] = last_result(case, results)
     owner = case / "constant" / "polyMesh" / "owner"
     if owner.exists():
         m = re.search(r"nCells:\s*(\d+)", owner.read_text(errors="replace")[:2000])
