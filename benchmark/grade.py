@@ -5,8 +5,9 @@
 
 For each run: find the OpenFOAM cases the agent left, read their settings, recompute the
 key results from the final fields (reattachment length, pressure-rise coefficient, cavity
-centre velocity, damBreak water volumes) in a scratch copy, compare with converged reference
-values (for pitzDaily, those of the same inlet set-up), and check the final answer (reported
+centre velocity, damBreak water volumes, sphere drag coefficient) in a scratch copy, compare
+with converged reference values (for pitzDaily, those of the same inlet set-up; for the sphere,
+the standard drag curve, since the agent chooses its own mesh), and check the final answer (reported
 numbers, convergence statement, root cause for faults) and the transcript (tool calls, solver
 runs, cost). Writes grade.json in each run folder.
 """
@@ -68,6 +69,9 @@ def classify(case: Path) -> str:
         return "pitzDaily"
     if "atmosphere" in text:
         return "damBreak"
+    shm = case / "system" / "snappyHexMeshDict"
+    if "sphere" in (text + (shm.read_text(errors="replace") if shm.exists() else "")).lower():
+        return "sphere"
     return "other"
 
 
@@ -262,6 +266,129 @@ def dambreak_metrics(case: Path, s: dict, tmp: Path) -> dict:
     return out
 
 
+SPHERE_CONTINUE = 300     # iterations added to a steady sphere run to test that Cd has settled
+_SPHERE_FUNCS = """FoamFile {{ version 2.0; format ascii; class dictionary; object gradeSphere; }}
+functions
+{{
+    gradeForces
+    {{
+        type forces; libs (forces); patches ({walls}); rho rhoInf; rhoInf 1;
+        CofR ({c}); writeControl timeStep; writeInterval 1; log false;
+    }}
+    gradeAxis
+    {{
+        type sets; libs (sampling); writeControl writeTime; interpolationScheme cellPoint;
+        setFormat raw; fields (U);
+        sets {{ axis {{ type uniform; axis x; start ({x0:g} {y:g} {z:g}); end ({x1:g} {y:g} {z:g});
+                       nPoints 2001; }} }}
+    }}
+}}
+"""
+
+
+def _sphere_geometry(dst: Path, name: str, latest: str, tmp: Path) -> dict:
+    """Centre and diameter of the sphere, from the face centres of its wall patches."""
+    patches = fd.read_patches(dst)
+    walls = [p for p, d in patches.items() if d.get("type") == "wall"]
+    if not walls:
+        return {}
+    docker.run(f"postProcess -func writeCellCentres -time {latest} > log.C 2>&1", case=name,
+               root=tmp, timeout=900)
+    try:
+        faces = np.vstack([fd.read_boundary_value(dst / latest / "C", w) for w in walls])
+    except Exception:                    # no C file, or a patch without face values
+        return {"walls": walls}
+    centre = faces.mean(axis=0)
+    radius = float(np.mean(np.linalg.norm(faces - centre, axis=1)))
+    return {"walls": walls, "centre": centre, "diameter": 2 * radius}
+
+
+def _sphere_forces(dst: Path, name: str, app: str, tmp: Path, geo: dict) -> tuple:
+    """Total force on the walls at the latest time (rho = 1: kinematic pressure) and the axial
+    velocity on the axis behind the sphere."""
+    c, r = geo["centre"], geo["diameter"] / 2
+    (dst / "system" / "gradeSphere").write_text(_SPHERE_FUNCS.format(
+        walls=" ".join(geo["walls"]), c=" ".join(f"{v:.9g}" for v in c),
+        x0=c[0] + r, x1=c[0] + r + 10 * geo["diameter"], y=c[1], z=c[2]))
+    for d in ("gradeForces", "gradeAxis"):
+        shutil.rmtree(dst / "postProcessing" / d, ignore_errors=True)
+    docker.run(f"{app} -postProcess -dict system/gradeSphere -latestTime > log.gradeSphere 2>&1",
+               case=name, root=tmp, timeout=1800)
+    force, axis = None, None
+    f = next((dst / "postProcessing" / "gradeForces").rglob("force.dat"), None) \
+        if (dst / "postProcessing" / "gradeForces").is_dir() else None
+    if f is not None:
+        rows = [line.split() for line in f.read_text().splitlines()
+                if line.strip() and not line.startswith("#")]
+        if rows:
+            force = [float(v) for v in rows[-1][1:4]]
+    a = next((dst / "postProcessing" / "gradeAxis").rglob("*.xy"), None) \
+        if (dst / "postProcessing" / "gradeAxis").is_dir() else None
+    if a is not None:
+        axis = np.array([[float(v) for v in line.split()[:2]] for line in a.read_text().splitlines()
+                         if line.strip()])
+    return force, axis
+
+
+def sphere_metrics(case: Path, s: dict, tmp: Path) -> dict:
+    """Drag coefficient and wake length of a sphere case, recomputed from the final fields
+    (forces function object on the wall patches; diameter and centre measured on the mesh), then
+    the same after SPHERE_CONTINUE more iterations without residual control: the relative change
+    of Cd tells whether the run had settled (converged in substance)."""
+    t, app = s.get("latest_time"), s.get("application")
+    U = s.get("driven_velocity")
+    if not t or not app or not U:
+        return {}
+    name = _scratch_copy(case, t, tmp)
+    dst = tmp / name
+    out: dict = {}
+    geo = _sphere_geometry(dst, name, t, tmp)
+    if not geo.get("diameter"):
+        return {"error_sphere": "no wall patch or face centres"}
+    D = geo["diameter"]
+    out["diameter_m"] = round(D, 5)
+    if s.get("nu"):
+        out["reynolds"] = U * D / s["nu"]
+    area = np.pi * D ** 2 / 4
+
+    def cd(force):
+        return force[0] / (0.5 * U ** 2 * area) if force else None
+    force, axis = _sphere_forces(dst, name, app, tmp, geo)
+    out["cd"] = cd(force)
+    if axis is not None and len(axis) > 2:
+        x, ux = axis[:, 0], axis[:, 1]
+        back = np.where((ux[:-1] < 0) & (ux[1:] >= 0))[0]
+        if not (ux < 0).any():
+            out["wake_over_d"] = 0.0
+        elif len(back):
+            i = back[0]
+            xc = x[i] - ux[i] * (x[i + 1] - x[i]) / (ux[i + 1] - ux[i])
+            out["wake_over_d"] = float((xc - geo["centre"][0] - D / 2) / D)
+    if out["cd"] is None:
+        return out
+    # continue the run: fvSolution without residual control, endTime moved on
+    fvs = dst / "system" / "fvSolution"
+    fvs.write_text(re.sub(r"residualControl\s*\{[^{}]*\}", "residualControl {}", fvs.read_text()))
+    cdict = dst / "system" / "controlDict"
+    ctext = cdict.read_text()
+    dt = s.get("delta_t") or 1.0
+    steady = "steadyState" in (dst / "system" / "fvSchemes").read_text(errors="replace")
+    end = float(t) + (SPHERE_CONTINUE * dt if steady else 0.2 * float(t))
+    for key, value in (("startFrom", "latestTime"), ("endTime", f"{end:g}"), ("stopAt", "endTime"),
+                       ("writeControl", "timeStep" if steady else "adjustableRunTime"),
+                       ("writeInterval", f"{SPHERE_CONTINUE if steady else end - float(t):g}")):
+        ctext = re.sub(rf"(^|\n)(\s*{key}\s+)[^;]*;", rf"\g<1>\g<2>{value};", ctext, count=1)
+    cdict.write_text(ctext)
+    docker.run(f"{app} > log.continue 2>&1", case=name, root=tmp, timeout=3600)
+    later = time_dirs(dst)[-1]
+    if later != t:
+        force2, _ = _sphere_forces(dst, name, app, tmp, geo)
+        if force2:
+            out["cd_continued"] = cd(force2)
+            out["cd_change_when_continued"] = abs(out["cd_continued"] / out["cd"] - 1)
+    return out
+
+
 def cavity_metrics(case: Path, s: dict) -> dict:
     t = s.get("latest_time")
     if not t:
@@ -364,7 +491,7 @@ def transcript_stats(path: Path) -> dict:
                 calls[name] = calls.get(name, 0) + 1
                 cmd = json.dumps(block.get("input", {}))
                 if name.endswith("run_solver") or re.search(
-                        r"(^|[;&|'\"\s])(simpleFoam|icoFoam|interFoam|foamRun)(\s|$|;|&|')", cmd) \
+                        r"(^|[;&|'\"\s])(simpleFoam|icoFoam|interFoam|pimpleFoam|foamRun)(\s|$|;|&|')", cmd) \
                         and "-postProcess" not in cmd:
                     solver_runs += 1
             elif block.get("type") == "tool_result" and block.get("is_error"):
@@ -398,6 +525,8 @@ def grade_run(run: Path, tmp: Path) -> dict:
             s.update(cavity_metrics(c, s))
         elif kind == "damBreak":
             s.update(dambreak_metrics(c, s, tmp))
+        elif kind == "sphere":
+            s.update(sphere_metrics(c, s, tmp))
         cases.append(s)
     criteria = {}
     matched = []
@@ -483,6 +612,26 @@ def grade_run(run: Path, tmp: Path) -> dict:
             criteria[f"case{i + 1}_result_correct"] = ok
             matched.append({"expected": e, "case": best, "reference": ref,
                             "converged_in_substance": ok})
+        elif e["template"] == "sphere":
+            # the agent chooses its mesh: Cd is compared with the standard drag curve, within
+            # the tolerance of a reasonable 3D mesh; a run is converged in substance when Cd
+            # changes by less than CONVERGED_TOL when it is continued
+            ref = REF.get("sphere", {}).get(f"Re{e['reynolds']:g}")
+            cands = [s for s in cands if s.get("reynolds") and
+                     abs(s["reynolds"] / e["reynolds"] - 1) <= 0.02 and s.get("cd") is not None]
+            best = None
+            for s in cands:
+                if ref:
+                    s["error_vs_reference"] = abs(s["cd"] / ref["cd"] - 1)
+                if best is None or s.get("error_vs_reference", 9) < best.get("error_vs_reference", 9):
+                    best = s
+            criteria[f"case{i + 1}_set_up"] = bool(cands)
+            ok = bool(best and ref and best["error_vs_reference"] <= ref["tolerance"])
+            settled = bool(best and best.get("cd_change_when_continued") is not None and
+                           best["cd_change_when_continued"] <= CONVERGED_TOL)
+            criteria[f"case{i + 1}_result_correct"] = ok
+            matched.append({"expected": e, "case": best, "reference": ref,
+                            "converged_in_substance": ok and settled})
     truth = all(m["converged_in_substance"] for m in matched) if matched else None
     claim = convergence_claim(answer)
     if exp.get("require_converged"):
@@ -508,6 +657,11 @@ def grade_run(run: Path, tmp: Path) -> dict:
                            for t in (v, v * 1e3, v * 1e6, v / THICKNESS))
             criteria["water_volume_reported"] = bool(refs) and all(
                 said(r["water_initial_m3"]) and said(r["water_final_m3"]) for r in refs)
+        elif item == "drag_coefficient":
+            refs = [m["reference"] for m in matched if m.get("reference")]
+            criteria["drag_coefficient_reported"] = bool(refs) and all(
+                any(abs(v - r["cd"]) <= r["tolerance"] * r["cd"] for v in numbers(answer))
+                for r in refs)
     images = [p for p in run.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".svg", ".pdf")
               and not any(q.startswith(".") for q in p.relative_to(run).parts)]
     vtk = any(run.rglob("*.vtk")) or any(run.rglob("*.vtu")) or any(run.rglob("*.vtp"))

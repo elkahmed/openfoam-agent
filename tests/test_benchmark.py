@@ -76,3 +76,21 @@ def test_inlet_turbulence_reads_the_internal_field_macro(tmp_path):
     _field(tmp_path, "omega", 440.15, "type fixedValue; value $internalField;")
     s = {"driven_velocity": 10, "driven_patch": "inlet", "model": "kOmegaSST"}
     assert inlet_turbulence(tmp_path, s) == "scaled"
+
+
+def test_sphere_tasks_and_classification(tmp_path):
+    """The sphere tasks start from the template (L3: its wall made slip); the grader recognises
+    a sphere case, the template's or one made by hand with snappyHexMesh."""
+    from benchmark.grade import classify
+    work = prepare(get_task("L3-sphere"), "baseline", tmp_path / "w")
+    u = (work / "runs" / "sphere_case" / "0" / "U").read_text()
+    assert "sphere { type slip; }" in u and "noSlip" not in u
+    assert classify(work / "runs" / "sphere_case") == "sphere"
+    own = tmp_path / "own"
+    (own / "system").mkdir(parents=True)
+    (own / "system" / "blockMeshDict").write_text("boundary ( inlet {} outlet {} walls {} );")
+    (own / "system" / "snappyHexMeshDict").write_text(
+        "geometry { ball { type searchableSphere; centre (0 0 0); radius 0.5; } }")
+    assert classify(own) == "sphere"
+    (own / "system" / "snappyHexMeshDict").unlink()
+    assert classify(own) == "other"
