@@ -86,7 +86,8 @@ def inspect_case(name: str) -> dict:
     """Read a case: files, solver, parameters (with derived Reynolds number), boundary
     conditions per field and patch, mesh, numerics, problems_found (syntax errors, missing
     files, patch-name mismatches...) and plausibility_warnings (physical settings that differ
-    from the template: gravity, inflow direction, fluid properties), without running anything."""
+    from the template: gravity, inflow direction, fluid properties, role of the velocity and
+    pressure condition of each patch), without running anything."""
     return case.inspect_case(name)
 
 

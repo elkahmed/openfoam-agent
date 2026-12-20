@@ -8,7 +8,7 @@ check_convergence() combines four questions:
    (closed domains) or constant water volume (two-phase).
 4. Key quantities (inlet-outlet pressure difference, probe velocity) no longer change.
 It also reports the physical plausibility warnings of physics.py (gravity, inflow direction,
-fluid properties): they do not change whether the run converged, but turn CONVERGED into
+fluid properties, boundary condition roles): they do not change whether the run converged, but turn CONVERGED into
 CONVERGED WITH WARNINGS, so that the agent says whether the setting is intended.
 """
 from __future__ import annotations

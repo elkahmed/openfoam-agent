@@ -60,7 +60,7 @@ Read the tool error or the failed check and its `advice` first. Then:
 | key quantity still changing, end time reached | run too short | increase `max_iterations` (steady) or `end_time` (transient) |
 | residuals flat and key quantity oscillating (e.g. pitzDaily below 7.5 m/s) | SIMPLE iterations do not settle | `configure_case` `relaxation_factor` 0.7 and `max_iterations` 5000; do not go lower (with 0.5 the residuals drop below the tolerance while the solution still drifts); if it persists, report the mean and the oscillation amplitude |
 | mass imbalance > 0.1 % | not converged, or wrong boundary condition | check inlet/outlet conditions, run longer |
-| `plausibility_warnings`: gravity, inflow direction or fluid properties differ from the template | wrong sign, wrong axis or swapped values | `restore_from_template` (`constant/g`, `constant/transportProperties`) or `set_boundary_condition` on the inlet, unless the user asked for that setting |
+| `plausibility_warnings`: gravity, inflow direction, fluid properties or the role of a patch condition (a wall made slip, an outlet that no longer fixes the pressure) differ from the template | wrong sign, wrong axis, swapped values or wrong condition type | `restore_from_template` (`constant/g`, `constant/transportProperties`) or `set_boundary_condition` on that patch, unless the user asked for that setting |
 
 After each fix, run `inspect_case` again, then mesh (if the mesh changed) and solve.
 Use `get_run_history` to remember what was already tried. If three attempts fail, stop and
@@ -76,8 +76,8 @@ run of a case that has not converged.
 
 ## 5. Physical sanity checks before reporting
 
-`inspect_case` and `check_convergence` compare gravity, the inflow direction and the fluid
-properties with the template (`plausibility_warnings`). The checks below go further:
+`inspect_case` and `check_convergence` compare gravity, the inflow direction, the fluid
+properties and the role of each patch condition with the template (`plausibility_warnings`). The checks below go further:
 
 - pitzDaily: one recirculation zone behind the step; x_r of a few step heights (order 5 to 8 h
   for turbulent backward-facing steps). Pressure rises through the expansion, so

@@ -78,8 +78,9 @@ class Template:
     derived: Callable[[dict], dict]
     preprocess: list[str] = field(default_factory=lambda: ["blockMesh"])
     #: physical settings of the tutorial that physics.py compares a case with:
-    #: "gravity" (vector, m/s2) and "inflow" ({"patch", "direction"}: the inlet velocity
-    #: points into the domain along this direction)
+    #: "gravity" (vector, m/s2), "inflow" ({"patch", "direction"}: the inlet velocity
+    #: points into the domain along this direction) and "boundaries" ({file: {patch: role}}:
+    #: the role of each boundary condition of the velocity and pressure, see physics.ROLES)
     reference: dict = field(default_factory=dict)
 
     def describe(self) -> dict:
@@ -317,7 +318,12 @@ PITZ = Template(
     },
     monitors="pressureInlet, pressureOutlet (areaAverage p), flowRateInlet, flowRateOutlet (sum phi)",
     setup=_pitz_setup, apply=_pitz_apply, read=_pitz_read, derived=_pitz_derived,
-    reference={"inflow": {"patch": "inlet", "direction": (1.0, 0.0, 0.0)}},
+    reference={"inflow": {"patch": "inlet", "direction": (1.0, 0.0, 0.0)},
+               "boundaries": {
+                   "0/U": {"inlet": "imposed", "outlet": "outflow", "upperWall": "wall",
+                           "lowerWall": "wall"},
+                   "0/p": {"inlet": "gradient", "outlet": "fixed", "upperWall": "gradient",
+                           "lowerWall": "gradient"}}},
 )
 
 
@@ -415,6 +421,8 @@ CAVITY = Template(
     },
     monitors="probes of U and p at (0.05 0.05), (0.05 0.09), (0.09 0.05)",
     setup=_cavity_setup, apply=_cavity_apply, read=_cavity_read, derived=_cavity_derived,
+    reference={"boundaries": {"0/U": {"movingWall": "imposed", "fixedWalls": "wall"},
+                              "0/p": {"movingWall": "gradient", "fixedWalls": "gradient"}}},
 )
 
 
@@ -493,7 +501,12 @@ DAMBREAK = Template(
     monitors="waterVolume (volume integral of alpha.water)",
     setup=_dambreak_setup, apply=_dambreak_apply, read=_dambreak_read,
     derived=lambda p: {}, preprocess=["blockMesh", "setFields"],
-    reference={"gravity": (0.0, -9.81, 0.0)},
+    reference={"gravity": (0.0, -9.81, 0.0),
+               "boundaries": {
+                   "0/U": {"leftWall": "wall", "rightWall": "wall", "lowerWall": "wall",
+                           "atmosphere": "outflow"},
+                   "0/p_rgh": {"leftWall": "gradient", "rightWall": "gradient",
+                               "lowerWall": "gradient", "atmosphere": "fixed"}}},
 )
 
 
