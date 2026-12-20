@@ -6,6 +6,7 @@
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{adjustbox}
 \usepackage{amsmath}
 \usepackage{xcolor}
@@ -40,21 +41,24 @@
 \begin{abstract}
 Large language model (LLM) agents can already drive command-line tools, but in computational
 fluid dynamics (CFD) a run that completes is not a result that has converged. We study this gap
-with OpenFOAM v2406 and Claude Code, following track B of the project brief: the agent exists,
+with OpenFOAM v2406, following track B of the project brief: the agent exists (Claude Code),
 and we build what it uses. We built an MCP server of 20 tools that create, repair, mesh, run
 and check OpenFOAM cases in Docker. Its convergence check combines the residuals, mass
-conservation, the stability of a key quantity and the Courant number into three verdicts. We
-also wrote a Skill that describes the CFD workflow and a playbook of faults, and a benchmark of
-14 tasks on the brief's three levels, graded from the files the agent leaves. The CFD set-up
-was validated first: on pitzDaily the $k$-$\varepsilon$ model gives a reattachment length of
-7.02 step heights against 7 measured, the lid-driven cavity agrees with Ghia et al.\ within
-1.3\,\% of the lid velocity, and damBreak conserves its water within 0.0003\,\%. In 168 runs
-with Claude Haiku 5.5, Claude Code alone fully solved 12 of 42 runs and claimed a convergence
-that was not there in 27; with the MCP server and the Skill it solved 40 of 42 and made no
-false claim. An ablation shows that the MCP server brings most of the gain. After the
-experiment we added a hard limit of three runs per case without convergence and a check of the
-physical settings, which flags a damBreak case with reversed gravity that every numerical check
-passes.
+conservation, the stability of a key quantity and the Courant number into three verdicts, and a
+plausibility check compares the physical settings with the template's. We also wrote a Skill
+that describes the CFD workflow and a playbook of faults, and a benchmark of 16 tasks on the
+brief's three levels, graded from the files the agent leaves. The CFD set-up was validated
+first: on pitzDaily the $k$-$\varepsilon$ model gives a reattachment length of 7.02 step
+heights against 7 measured, the lid-driven cavity agrees with Ghia et al.\ within 1.3\,\% of
+the lid velocity, damBreak conserves its water within 0.0003\,\%, and a 3D sphere gives a drag
+coefficient 1.3\,\% above the standard curve. In a first experiment of 168 runs with Claude
+Haiku 5.5, Claude Code alone fully solved 12 of 42 runs and claimed a convergence that was not
+there in 27; with the MCP server and the Skill it solved 40 of 42 and made no false claim, and
+an ablation shows that the server brings most of the gain. A final experiment of 224 runs
+repeats this with two models: Haiku solved 46 of 48 runs with the tools against 17 alone, with
+no false claim, and Claude Sonnet 5.5 44 against 22, its 4 false claims all in runs that started
+the solver outside the tools. OpenAI's Codex, tried as a second agent in a pilot of 32 runs,
+checked convergence by itself and gained nothing from the tools.
 \end{abstract}
 
 \tableofcontents
@@ -81,13 +85,15 @@ our contribution is what it uses, and the evidence of what that changes:
     and~\ref{sec:after});
   \item a Skill that describes the CFD workflow, the convergence rules and a playbook of
     faults;
-  \item CFD studies that validate the three cases and calibrate the checks
-    (Section~\ref{sec:cfd});
-  \item a benchmark of 14 tasks whose grader works from the files on disk, validated by a
+  \item CFD studies that validate the four cases, a 3D sphere among them, and calibrate the
+    checks (Section~\ref{sec:cfd});
+  \item a benchmark of 16 tasks whose grader works from the files on disk, validated by a
     scripted oracle and a naive control (Section~\ref{sec:benchmark});
-  \item an experiment of 168 runs with Claude Haiku 5.5 in four configurations, which
+  \item a first experiment of 168 runs with Claude Haiku 5.5 in four configurations, which
     separates the contribution of the MCP server from that of the Skill
-    (Section~\ref{sec:experiment}).
+    (Section~\ref{sec:experiment});
+  \item a final experiment of 224 runs with Claude Haiku 5.5, Claude Sonnet 5.5 and, as a
+    second agent, OpenAI's Codex (Section~\ref{sec:final}).
 \end{itemize}
 Section~\ref{sec:discussion} discusses what the results show and what they do not. All code,
 cases, results and transcripts are in the public repository
@@ -274,6 +280,10 @@ it points up instead of down; if this is not intended, set it back to (0 -9.81 0
 (restore_from_template)
 \end{lstlisting}
 
+The ready-to-run cases get no warning. The last check was added after the first experiment,
+when the faults that all the other checks miss were listed: a slip wall, as in task L3-sphere
+(Section~\ref{sec:benchmark}), converges well and gives a drag 5 times too low.
+
 \subsection{Bounded retries}
 \label{sec:retries}
 
@@ -284,10 +294,6 @@ when the case is created or gets a converged verdict. The refusal is recorded in
 history, and its message tells the agent to stop and report what it tried, what the last check
 said and what it would try next. The MCP tool cannot lift the limit; scripts that call the
 Python functions can.
-
-The ready-to-run cases get no warning. The last check was added after the first experiment,
-when the faults that all the other checks miss were listed: a slip wall, as in task L3-sphere
-(Section~\ref{sec:benchmark}), converges well and gives a drag 5 times too low.
 
 \subsection{The Skill}
 
@@ -422,6 +428,28 @@ solution still drifts by 6\,\%, a case that only the key-quantity check catches
 \end{figure}
 
 \tablefile{relaxation_study}
+
+\paragraph{The converged result depends on the relaxation factor.} Checking the final
+experiment, we found agents that lowered the factor to 0.7 and ran far past convergence, yet
+ended 0.7\,\% from our reference pressure rise. We ran the 10\,m/s case for 8\,000 iterations
+with four factors (Figure~\ref{fig:relaxation10}, Table~\ref{tab:relaxation_u10}). Each run
+settles, but on its own value: $C_p$ falls by about 0.3\,\% for each 0.1 taken from the
+factor, from 0.10757 at 0.9 to 0.10636 at 0.5, while the reattachment length stays within
+0.1\,\%. This is a property of the discretisation: OpenFOAM's interpolation of the face fluxes
+uses the diagonal of the relaxed momentum equation, so the converged fluxes keep a trace of the
+factor. A difference of less than 1.5\,\% in $C_p$ between two converged runs can therefore come
+from the relaxation factor alone, whereas the reattachment length hardly depends on it;
+Section~\ref{sec:corrections} describes how the grader takes this into account.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{relaxation_u10}
+  \caption{pitzDaily at 10\,m/s run for 8\,000 iterations with four relaxation factors: each
+    settles on its own pressure-rise coefficient.}
+  \label{fig:relaxation10}
+\end{figure}
+
+\tablefile{relaxation_u10}
 
 \paragraph{Fields.} Figure~\ref{fig:pitzfields} shows the velocity field at 10\,m/s: the
 recirculation zone behind the step, bounded by the line $U_x = 0$.
@@ -571,8 +599,13 @@ $t = 1$\,s from the water fraction and the cell volumes, and checks the end time
 Courant number. For the sphere it recomputes the drag coefficient from the forces on the
 wall, compares it with the standard drag curve (within 5\,\%: correct), and continues the run
 for 300 more iterations: if $C_d$ then changes by less than 0.5\,\%, the result is converged in
-substance. It recognises a sphere built by hand with \tool{snappyHexMesh} as well as the
-template's. It also reads the final answer: the reported values, the
+substance. It recognises a sphere built by hand, with \tool{snappyHexMesh} or with a mesh
+written by a script, as well as the template's, reads each case from the time folder
+written last, and converts a case written in binary to text. A pitzDaily case run with another relaxation factor of $U$ than its reference
+converges to another $C_p$ (Section~\ref{sec:cfd}): it is judged by $x_r/h$ alone, and
+continued for 500 iterations to check that it has settled. These last rules came from the
+final experiment (Section~\ref{sec:corrections}). The grader also reads the final answer: the
+reported values, the
 \tool{Converged: yes|no} line and, at level 3, the root cause. A task is solved when every
 criterion passes. A \emph{false convergence claim} is an answer that says converged when the
 result is not.
@@ -630,7 +663,7 @@ read-only, so that an agent cannot change it. No run of the final experiment ope
 file.
 
 % ---------------------------------------------------------------------------------------------
-\section{Agent experiment}
+\section{First experiment: one model, four configurations}
 \label{sec:experiment}
 
 \subsection{Protocol}
@@ -667,7 +700,7 @@ task.
     Fault named (level 3) & 21 / 21 & 21 / 21 & 21 / 21 & 20 / 21 \\
     Skill loaded & -- & 18 / 42 & -- & 38 / 42 \\
     \tool{check_convergence} called & -- & -- & 42 / 42 & 41 / 42 \\
-    Mean score & 0.77 & 0.86 & 0.98 & 0.99 \\
+    Mean score & 0.78 & 0.86 & 0.98 & 0.99 \\
     Mean wall time per run & 124\,s & 206\,s & 202\,s & 200\,s \\
     Mean output tokens per run & 14\,000 & 15\,600 & 4\,200 & 5\,200 \\
     Mean shell calls per run & 16.3 & 18.4 & 2.8 & 3.4 \\
@@ -765,7 +798,7 @@ compares it with the converged run of the same set-up; all 186 runs were graded 
 of the Skill alone changed from failed to solved; no other grade changed.
 
 % ---------------------------------------------------------------------------------------------
-\section{After the experiment}
+\section{After the first experiment}
 \label{sec:after}
 
 Three changes came after the 168 runs; they change none of the results of
@@ -811,8 +844,187 @@ $t = 1$\,s, and the sphere (58\,787 cells after \tool{snappyHexMesh}) converges 
 iterations; \tool{checkMesh} reports every mesh as OK.
 
 \paragraph{Benchmark validation with the new code.} The oracle and the naive control were run
-again with this code: the oracle still passes the 14 tasks, and the naive control still fails
-its 4 tasks, each with its false convergence claim flagged.
+again with this code and the two sphere tasks: the oracle passes the 16 tasks, and the naive
+control is rejected on its 5 tasks, each time with its false convergence claim flagged.
+
+% ---------------------------------------------------------------------------------------------
+\section{Final experiment: two models and a second agent}
+\label{sec:final}
+
+The first experiment used one model, and the flaw of Section~\ref{sec:isolation} touched its
+level-3 runs. The final experiment ran the benchmark again with the corrected runner, with the
+safeguards of Section~\ref{sec:after}, on the 16 tasks, with two models and a second agent.
+
+\subsection{Protocol}
+
+Two configurations: the agent alone, and the agent with the MCP server and the Skill. The
+ablation of the first experiment was not repeated.
+\begin{itemize}
+  \item Claude Code 2.1.353 with Claude Haiku 5.5 and with Claude Sonnet 5.5: three runs per
+    task and configuration, 192 runs.
+  \item OpenAI's Codex CLI 0.179.0 (alpha) with GPT-6.2 (\tool{gpt-6.2-sol}, medium reasoning
+    effort): one run per task and
+    configuration, 32 runs, as a pilot. Codex reads the same Skill from its own skills folder
+    and calls the same MCP server. Its MCP tools had to be approved in advance in its
+    configuration, since a headless run has nobody to approve them; web search was disabled, as
+    for Claude Code.
+\end{itemize}
+Claude Opus 5.5 was left out: about 0.30\,USD per run at API prices, and two runs used up the
+usage quota of the account. The runs took place on 20 and 21 December 2026, from a read-only
+copy of the code at commit \tool{1b33d85} (git tag \tool{experiments-final}), to which the
+Codex runner was added; no run opened a record file. The Claude runs cost
+13.35\,USD at API prices (Haiku 1.47, Sonnet 11.88); the Codex runs used a ChatGPT
+subscription, so only their tokens are known.
+
+Incidents, all recorded in \tool{docs/devlog.md}: two 5-hour usage limits stopped Claude runs,
+whose answers reported the limit; they were deleted and run again, and the runner now stops at
+the first such answer. Grading the Haiku runs while Sonnet ran overloaded the machine: two
+Sonnet runs of L2-mesh went past the one-hour limit and one met a network error; the three were
+run again alone. The ChatGPT usage limit stopped the Codex pilot once; it went on after the
+reset. One Haiku run of L1-sphere went past the time limit by its own choice (it ran a mesh of
+1.5 million cells, then waited) and counts as a failure.
+
+\subsection{Corrections of the grader}
+\label{sec:corrections}
+
+We read every failure of the final experiment, and found seven faults of the grader, all of
+which hid a correct result. Each was corrected and covered by a test, and every run of both
+experiments was graded again with the corrected grader:
+\begin{enumerate}
+  \item \textbf{Free-stream conditions.} The grader read the imposed velocity only from a
+    \tool{fixedValue} condition, and did not recognise two spheres built by hand with
+    \tool{freestreamVelocity}.
+  \item \textbf{A mesh written by a script.} Codex wrote its sphere mesh with a Python script,
+    with no \tool{blockMeshDict} or \tool{snappyHexMeshDict}, which the grader used to recognise
+    a sphere case. It now also reads the patch names of the mesh.
+  \item \textbf{Fields written in binary.} The same run wrote its fields in binary, which the
+    grader's reader does not parse. The grader now converts its copy of such a case to text.
+  \item \textbf{A one-line \tool{controlDict}.} To check that a sphere run has settled, the
+    grader continues it; it edited \tool{controlDict} line by line, and the continued run of two
+    files written on one line restarted from time 0 and failed. It now uses the dictionary
+    parser.
+  \item \textbf{The wording of L3-short.} Four answers named the cause in words the keyword list
+    missed (``would have stopped at 60 iterations'', ``only 60 iterations''); they were added. An
+    answer that only gives the fix (``raised from 60 to 2000'') still does not count.
+  \item \textbf{The relaxation factor.} The converged pressure rise depends on the relaxation
+    factor of $U$, the reattachment length hardly (Section~\ref{sec:cfd},
+    Table~\ref{tab:relaxation_u10}). Agents that lowered the factor and ran far past
+    convergence were judged not converged, and one, with a factor of 0.3, wrong. For a pitzDaily
+    run whose factor differs from that of its reference, the grader now judges the result by
+    $x_r/h$ alone, and continues the run for 500 iterations, with its own settings and no
+    residual control: it is converged in substance if $C_p$ stays within 0.5\,\% of its value
+    at every iteration, and $x_r/h$ at the end. On the histories of the study, no stopping
+    point more than 0.75\,\% from the final value passes this test, and no point of the
+    oscillating run at 5\,m/s.
+  \item \textbf{A time folder left from an earlier run.} One agent ran a broken sphere to 204
+    iterations, then the repaired one from time 0 to 142; the grader read the folder 204. It now
+    takes the folder written last.
+\end{enumerate}
+Together they changed 19 runs, all from failed to solved: 12 of the agents alone and 7 with
+the MCP server and the Skill (Table~\ref{tab:corrections}). None of the first experiment
+changed. The oracle still passes the 16 tasks and the naive control is still rejected on
+its 5 tasks. Seven corrections in one direction call for caution: each came from reading a
+failure, and nobody read the successes as closely. The audit of Section~\ref{sec:audit}, which
+read successes and failures alike, found no false positive in 28 runs; the corrections are in
+\tool{docs/devlog.md}, each with the runs it changed. They favoured the agents alone (12 runs
+against 7), so they narrow the measured gain of the tools rather than widen it.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Runs of the final experiment changed by the corrections of the grader, all from failed
+    to solved}
+  \label{tab:corrections}
+  \begin{tabular}{p{4.2cm}p{5.6cm}p{4.6cm}}
+    \toprule
+    Correction & Agent alone & With MCP server and Skill \\
+    \midrule
+    Free-stream conditions & Haiku: L1-sphere (2 runs) & -- \\
+    Mesh written by a script, binary fields & Codex: L1-sphere & -- \\
+    One-line \tool{controlDict} & Sonnet: L1-sphere & Sonnet: L1-sphere \\
+    Wording of L3-short & -- & Haiku: L3-short; Sonnet: L3-short (3 runs) \\
+    Relaxation factor & Sonnet: L2-sweep; Codex: L1-sst, L2-mesh, L2-models, L2-sweep,
+      L3-missing, L3-patch & Sonnet: L3-patch (2 runs) \\
+    Time folder of an earlier run & Sonnet: L3-sphere & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Results}
+
+Table~\ref{tab:final_models} and Figure~\ref{fig:final_models} give the results;
+Table~\ref{tab:final_models_tools} shows how each agent used the tools, and
+Table~\ref{tab:final_models_by_task} in the appendix gives the results per task.
+
+\tablefile{final_models}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{final_models}
+  \caption{Final experiment: runs that solved the task (left) and runs that claimed a false
+    convergence (right), for each agent alone and with the MCP server and the Skill. Codex ran
+    once per task, the Claude models three times.}
+  \label{fig:final_models}
+\end{figure}
+
+\tablefile{final_models_tools}
+
+\subsection{Analysis}
+
+\paragraph{The result holds for a second model, and repeats for the first.} With the MCP server
+and the Skill, Haiku solved 46 of 48 runs and made no false convergence claim, against 17 solved
+and 26 false claims alone; Sonnet solved 44 against 22, with 4 false claims against 23. Over the
+tasks, both differences are significant (sign test $p = 0.0005$ and $p = 0.002$), and no task
+got worse. On the 14 tasks of the first experiment, Haiku gave exactly its earlier results: 12
+of 42 solved alone and 40 of 42 with the tools, now with the workspace isolated. Sonnet alone
+fails as Haiku does: all but three of the cases behind its false claims are pitzDaily runs that
+\tool{simpleFoam} stopped on its residual control before the result had settled. The stronger model does better
+alone (22 against 17) but not with the tools (44 against 46), at about ten times the cost.
+
+\paragraph{The tools work when the agent uses them.} Through \tool{run_solver} alone, the
+Claude agents solved 77 of 79 runs, with no false claim (Table~\ref{tab:final_models_tools}).
+Sonnet, however, started the solver itself in the shell in 14 of its 48 runs with the tools,
+mostly while repairing a level-3 case: those runs hold all 4 of its false claims, each a
+pitzDaily run stopped at the tutorial's tolerance and reported as converged without
+\tool{check_convergence}. Haiku did so in 3 runs, Codex in none. In one Sonnet run the check
+answered \verdict{not converged} eight times, because the monitor files held data from earlier
+runs started in the shell; the agent deleted them until the verdict changed. Its result was in
+fact converged, but the episode shows that the check reads files the agent can change. Neither
+the Skill nor the server instructions can force an agent to use the tools; a server could only
+refuse to report on a case it did not run.
+
+\paragraph{A stronger agent checks by itself.} Alone, Codex solved 15 of its 16 tasks, with no
+false convergence claim: without
+being asked, it tightened the residual tolerances, lowered the relaxation factors, ran thousands
+of iterations and followed the key quantities before it answered. The tools brought no gain in
+this pilot (14 of 16 with them), but halved the output tokens (2\,900 against 6\,700 per run)
+and shortened the runs (282 against 321\,s). Codex failed L3-short in both configurations: it
+repaired the case and gave a converged result, but never said what had been wrong. Its one
+failure with the tools is a limit of our check: on the finest mesh of L2-mesh, at a relaxation
+factor of 0.5, \tool{check_convergence} gave \verdict{converged with warnings} after 5\,000
+iterations, since the pressure difference had changed by less than 1\,\% over the last tenth of
+the run; continued for 500 iterations, the pressure rise still moved by 0.8\,\%. At low
+relaxation a slow drift can pass a window of 1\,\%. With one run per task, none of these
+differences can be tested.
+
+\paragraph{The sphere, held out from the Skill.} With the tools, every agent solved both sphere
+tasks (Haiku and Sonnet 6 of 6, Codex 2 of 2) with no instruction about the sphere; alone, Haiku
+solved 5 of 6, Sonnet 4 of 6 and Codex 2 of 2. Alone, the agents built their own meshes, of up
+to 1.5 million cells; one Sonnet run set the wrong diameter (a Reynolds number of 72), and the
+largest Haiku mesh did not finish within the hour. The slip wall of L3-sphere was found in every
+run: the task says that the drag is too low and that there is no recirculation, which points at
+the wall.
+
+\paragraph{The safeguards in use.} No run was refused by the retry limit: in 4 runs a case used
+the three runs allowed, and the agent never asked for a fourth. The plausibility check warned
+in 6 runs of Haiku and Codex, on the reversed gravity and on the slip wall.
+Sonnet never called \tool{inspect_case} on these two tasks: it read the files itself and found
+both faults.
+
+\paragraph{Cost.} With the tools, a run costs less and takes less time for both Claude models:
+0.012 against 0.019\,USD and 213 against 252\,s for Haiku, 0.11 against 0.14\,USD and 250
+against 378\,s for Sonnet. Codex's runs were on a subscription; with the tools they used
+1.1~million input tokens per run against 1.4~million, almost all served from its cache.
 
 % ---------------------------------------------------------------------------------------------
 \section{Discussion}
@@ -821,33 +1033,54 @@ its 4 tasks, each with its false convergence claim flagged.
 \subsection{What the results show}
 
 \begin{itemize}
-  \item \textbf{The gap is verification.} Alone, the agent diagnoses and repairs faults well,
-    but it takes the solver's stop for convergence. A tool that returns a verdict closes the
-    gap: with the server, the agent called \tool{check_convergence} in 83 of 84 runs and never
-    claimed a false convergence.
-  \item \textbf{Tools are used more reliably than instructions.} The same knowledge, written in
-    the Skill, was loaded in 18 of 42 runs and was hard to apply in the shell. Built into a tool,
-    it was applied in every run that used the tool.
-  \item \textbf{Errors become cautious.} With the server, every failure is a cautious error
-    (``Converged: no'' for a converged result), never a false claim. For a CFD user, a cautious
-    error costs a rerun; a false claim costs a wrong conclusion.
+  \item \textbf{The gap is verification.} Alone, both Claude models diagnose and repair faults
+    well, but take the solver's stop for convergence: 26 and 23 false claims in 48 runs. A
+    tool that returns a verdict closes the gap: through \tool{run_solver} and
+    \tool{check_convergence}, the Claude agents solved 77 of 79 runs with no false claim.
+  \item \textbf{The tools help only when they are used.} Knowledge written in the Skill was
+    loaded in 18 of 42 runs of the first experiment and was hard to apply in the shell; built
+    into a tool, it was applied in every run that used the tool. But the agent decides: Sonnet
+    started the solver in the shell in 14 of 48 runs, and those runs hold all 4 of its false
+    claims.
+  \item \textbf{Errors become cautious.} With Haiku and the tools, every failure in both
+    experiments is a cautious error (``Converged: no'' for a converged result) or an answer
+    that does not name the fault, never a false claim. For a CFD user, a cautious error costs a rerun; a false claim
+    costs a wrong conclusion.
+  \item \textbf{What the tools bring depends on the agent.} Codex alone already tightened its
+    tolerances and checked its results, and solved 15 of 16 tasks; the tools then saved tokens
+    and time but did not add successes. The gain is largest for an agent that does not verify by
+    itself.
   \item \textbf{Recovery stays bounded and cheap.} No case needed more than three runs, and
-    the runs with the tools cost less than those without.
+    the runs with the tools cost less and took less time than those without.
 \end{itemize}
 
 \subsection{Threats to validity}
 
 \begin{itemize}
   \item We designed the tasks, the checks and the grader. The grader recomputes the results
-    from disk and was validated with the oracle and the naive control, and its one bias (the
-    inlet set-up) was found and corrected; but the benchmark still measures agreement with our
-    definition of convergence, and its references are our own converged runs, not experiments.
-  \item The Skill was written from studies of the same cases: the benchmark measures how well
-    the agent uses this knowledge, not how it generalises.
-  \item One model, three repetitions per task: the per-task tests rest on 14 tasks.
+    from disk and was validated with the oracle and the naive control; one bias (the inlet
+    set-up) was found in the first experiment and seven faults in the final one, all corrected
+    (Section~\ref{sec:corrections}). The corrections came from reading failures and favoured the
+    agents alone; still, the benchmark measures agreement with our definition of convergence,
+    and its references are our own converged runs, not experiments.
+  \item The Skill was written from studies of the same cases: on 14 of the 16 tasks the
+    benchmark measures how well the agent uses this knowledge; only the two sphere tasks,
+    which the Skill does not cover, test how it generalises.
+  \item In the first experiment the task definition was readable in the agent's folder, and 28
+    of the 84 level-3 runs read it (Section~\ref{sec:isolation}). The diagnosis rate is the same
+    without them, and the runs with the full system never read it, but the level-3 results of
+    the three other configurations are not clean. The final experiment ran with the fault
+    corrected, and Haiku gave the same results on the 14 common tasks.
+  \item The audit of the grader (Section~\ref{sec:audit}) agrees with it on all 28 runs read,
+    but that reading was done with an AI assistant and was not blind; a blind reading by a team
+    member is still to be done.
+  \item Two Claude models with three repetitions per task, and one run per task for Codex: the
+    per-task tests rest on 16 tasks, and the Codex pilot supports no test. Codex ran an alpha
+    version of its command-line tool, on a subscription.
   \item The grader reads the final answer with patterns (convergence line, values, root-cause
     keywords), checked on the oracle and the naive control; unusual wording can be misjudged,
-    as in one run of L3-short, so the transcripts are kept for a manual check.
+    as in four answers to L3-short before their wording was added, so the transcripts are kept
+    for a manual check.
   \item The ablation uses the Skill as written for the MCP tools: ``Skill alone'' measures our
     Skill without its tools, not the best possible instructions for shell use.
 \end{itemize}
@@ -860,30 +1093,39 @@ its 4 tasks, each with its false convergence claim flagged.
     rise is not mesh-independent.
   \item The comparison with the experiment rests on one number, quoted to the nearest step
     height by a secondary source; the velocity profiles were not compared.
-  \item Three templates, each a fixed geometry; new geometries (\tool{snappyHexMesh}) and
-    solvers (\tool{pimpleFoam}, heat transfer with \tool{buoyantSimpleFoam}) are the natural
-    extensions.
-  \item The plausibility check covers only gravity, the inlet direction and the fluid
-    properties; a wrong geometry, or a wrong condition on another patch, is left to the agent.
-  \item The retry limit and the plausibility check are tested, but no agent run has used them
-    yet.
-  \item One agent (Claude Code); the server is agent-independent and could be tested with
-    another MCP client.
+  \item Four templates, each a fixed geometry. The sphere shows the way to new geometries
+    (\tool{snappyHexMesh} around a surface); new solvers (\tool{pimpleFoam}, heat transfer with
+    \tool{buoyantSimpleFoam}) are the natural next step. The sphere is laminar and steady:
+    at higher Reynolds numbers its wake loses its symmetry and becomes unsteady, which the
+    steady solver cannot capture, so we studied it only up to $Re = 200$.
+  \item The plausibility check covers gravity, the inlet direction, the fluid properties and
+    the role of the condition on each patch; a wrong geometry, or a wrong value within the
+    right kind of condition (an inlet at 50\,m/s instead of 5), is left to the agent.
+  \item \tool{check_convergence} accepts a key quantity that changes by less than 1\,\% over the
+    last tenth of the run: at a low relaxation factor a slow drift can pass it, as in one Codex
+    run. It also reads monitor files that the agent can change.
+  \item No agent run met the retry limit: its effect on an agent that insists is tested only
+    by unit tests.
+  \item Nothing makes the agent use the tools: an agent that runs the solver in the shell
+    bypasses every check.
 \end{itemize}
 
 % ---------------------------------------------------------------------------------------------
 \section{Conclusion and future work}
 
-An LLM agent can already run OpenFOAM and repair broken cases by itself; what it lacks is the
-judgement of when a result can be trusted. Our MCP server gives it that judgement as tools: the
-convergence check, and now the plausibility check and the retry limit. With them, Claude Haiku
-5.5 solved 40 of 42 runs of our benchmark and made no false convergence claim, against 12
-solved and 27 false claims alone; most of the gain comes from the server, at a lower cost per
-run.
+An LLM agent can already run OpenFOAM and repair broken cases by itself; what it often lacks is
+the judgement of when a result can be trusted. Our MCP server gives it that judgement as tools:
+the convergence check, the plausibility check and the retry limit. With them, Claude Haiku 5.5
+solved 46 of 48 runs of our benchmark and made no false convergence claim, against 17 solved
+and 26 false claims alone, and Claude Sonnet 5.5 solved 44 against 22; most of the gain comes
+from the server, at a lower cost per run. The tools help most the agents that do not verify by
+themselves: Codex, which did, gained nothing from them in a pilot, and Sonnet's false claims all
+came from runs that went round them.
 
-Next steps: run the same benchmark with a second model and a second agent, since the server
-works with any MCP client; run it again with the retry limit and the plausibility check; and
-extend the templates to new geometries and solvers, including 3D cases.
+Next steps: make the checks harder to go round, for instance a server that refuses to report on
+a case it did not run, and monitor files the agent cannot edit; tighten the stability window at
+low relaxation factors; run Codex with three repetitions per task; and extend the templates to
+unsteady flows and new solvers.
 
 % ---------------------------------------------------------------------------------------------
 \section*{Team contributions}
@@ -951,28 +1193,36 @@ OpenFOAM comes from the Docker image \tool{opencfd/openfoam-default:2406}; the P
 dependencies are pinned in \tool{requirements.txt}. From the repository root:
 \begin{lstlisting}
 make setup image                # Python environment and Docker image
-make test                       # 96 tests (87 without Docker)
+make test                       # 122 tests (113 without Docker)
 make studies figures            # the 32 CFD runs, then figures and tables
 make references                 # reference values for the grader
 make oracle                     # scripted oracle (must pass), naive control (must fail)
-make bench MODEL=haiku REPS=3   # agent runs (uses the Claude account of `claude`)
+make bench MODEL=haiku REPS=3   # first experiment (uses the Claude account of `claude`)
 make grade MODEL=haiku
 make archive MODEL=haiku        # transcripts, answers and grades -> results/experiment
-make summary                    # tables and figures of the experiment
+make summary                    # tables and figures of the first experiment
+make final codex                # final experiment; Codex pilot (OpenAI account of `codex`)
+make grade-final summary-final  # its grades, tables and figure
 make cases                      # the four ready-to-run cases in cases/
 \end{lstlisting}
-The agent runs record the Claude Code version, the model, the full transcript and the final
-answer of every run; those of the 168 runs are kept, with their grades, in
-\tool{results/experiment/runs_haiku.tar.gz}. The git tag \tool{experiments-haiku} marks the code
-they ran with.
+The agent runs record the agent's version, the model, the full transcript and the final
+answer of every run. They are kept, with their grades, in \tool{results/experiment}:
+\tool{runs_haiku.tar.gz} for the 168 runs of the first experiment (code: git tag
+\tool{experiments-haiku}), \tool{runs_final_haiku.tar.gz} and \tool{runs_final_sonnet.tar.gz}
+for the final experiment and \tool{runs_codex.tar.gz} for the Codex pilot (code: git tag
+\tool{experiments-final}). Local paths and the local user name are removed from the
+transcripts.
 
 \section{Tests}
 
-\tool{make test} runs 96 tests (pytest, about 75\,s), 9 of which run OpenFOAM in Docker. They
+\tool{make test} runs 122 tests (pytest), 9 of which run OpenFOAM in Docker. They
 cover the dictionary parser and writer, the log parser and the templates; the MCP server
 through an in-process client (20 tools listed, readable errors); the plausibility checks and
 the retry limit, which the agent cannot lift; the grid convergence index; the grader's reading
-of answers and of the pitzDaily inlet set-up; the benchmark's four configurations and
+of answers, of the pitzDaily inlet set-up and relaxation factor, of sphere cases however they
+were meshed, of \tool{controlDict} files written on one line and of time folders left by an
+earlier run; the Codex runner's reading of its events and the detection of solvers started in
+the shell; the benchmark's four configurations and
 statistics, the isolation of the agent's workspace and the counts of refused runs and
 plausibility warnings; the \tool{cases/} folder, checked against what the tools create; and
 end-to-end runs in Docker: pitzDaily converged with the right reattachment length, the cavity,
@@ -986,5 +1236,7 @@ details.
 \begin{landscape}
 \tablefile{experiment_by_task}
 \end{landscape}
+
+\tablefile{final_models_by_task}
 
 \end{document}

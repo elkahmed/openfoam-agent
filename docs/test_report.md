@@ -12,17 +12,19 @@ benchmark itself (scripted oracle and naive control). The agent experiment comes
 | Docker | 28.4.0 (Docker Desktop: 12 CPUs, about 8 GB of memory) |
 | OpenFOAM | v2406 (ESI), image `opencfd/openfoam-default:2406` |
 | Python | 3.13.1; mcp 2.4.0, numpy 2.5.5, matplotlib 3.11.2, pytest 9.2.0 (`requirements.txt`) |
-| Agent | Claude Code 2.1.353 |
+| Agents | Claude Code 2.1.353; Codex CLI 0.179.0-alpha.5.1 (final experiment) |
 
 ## 2. Automated tests
 
-`make test` (pytest): **96 tests** (2026-12-20). The 9 Docker tests are skipped
-automatically when Docker is not running (`make test-fast`: 87 tests, 4 s). The 22 tests added
+`make test` (pytest): **122 tests** (2026-12-21). The 9 Docker tests are skipped
+automatically when Docker is not running (`make test-fast`: 113 tests, 3 s). The 22 tests added
 after the first experiment for the retry limit, the plausibility check and `cases/` (section 8)
 are in `test_physics.py`, `test_retry_limit.py`, `test_cases.py` and the last test of
 `test_integration.py`; the 22 added with the sphere, the check of the boundary-condition roles
 and the isolation of the workspace are in `test_sphere.py`, `test_physics.py`,
-`test_templates.py` and `test_benchmark.py`.
+`test_templates.py` and `test_benchmark.py`; the 26 added with the final experiment (the Codex
+runner, the corrections of the grader, the detection of solvers started in the shell) are in
+`test_benchmark.py`.
 
 | File | Tests | What is verified |
 |---|---:|---|
@@ -31,7 +33,8 @@ and the isolation of the workspace are in `test_sphere.py`, `test_physics.py`,
 | `test_templates.py` | 9 | the four templates; out-of-range or wrong-type values are rejected with a message; derived Reynolds number and inlet turbulence; for the sphere, the Reynolds number and the cell size at the wall |
 | `test_server.py` | 2 | MCP server through an in-process client: the 20 tools are listed with descriptions; tool errors reach the client with their message (not "Error executing tool") |
 | `test_studies_and_grader.py` | 9 | grid convergence index (recovers order 2 and the exact value on a manufactured sequence; refuses divergent sequences); the grader's reading of the final answer (convergence line, wording, reported values in h, m or mm) |
-| `test_benchmark.py` | 16 | benchmark harness: the agent's workspace holds neither the task nor its name (every level-3 task); the sphere tasks and the grader's recognition of a sphere case; the counts of refused runs and plausibility warnings from the run history and the transcript; the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`) |
+| `test_benchmark.py` | 42 | benchmark harness: the agent's workspace holds neither the task nor its name (every level-3 task); the sphere tasks and the grader's recognition of a sphere case; the counts of refused runs and plausibility warnings from the run history and the transcript; the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`); since the final experiment: Codex's events read like Claude Code's
+transcripts, L3-short answers that state the short run in plain words (and not those that only give the fix), a `controlDict` written on one line continued from its latest time and written as text, the relaxation factor of U however it is written, the time folder of the last run, a sphere mesh written by a script, and the solvers started in the shell |
 | `test_physics.py` | 29 | plausibility of the physical settings against the template: gravity (reversed, sideways, the Moon's magnitude, zero, small deviations accepted), inlet velocity (reversed, along the patch, zero), fluid properties (swapped densities, negative values, with or without dimensions); the role of the condition on each patch (a wall made slip, an outlet that imposes a velocity, an inlet that imposes nothing, a lid that stops); the four ready-to-run cases get no warning; the L3-dambreak fault is flagged; unreadable files and unknown templates do not fail |
 | `test_retry_limit.py` | 3 | runs counted since the case was created or its last converged verdict; the fourth run without a converged result is refused and recorded; a converged run resets the count; through the MCP client, `run_solver` has no argument to lift the limit and its description gives it |
 | `test_cases.py` | 2 | `cases/` matches what `create_case` writes today (Docker), and the pattern of the files that `./Allrun` writes |
@@ -445,3 +448,71 @@ The scripted oracle and the naive control of section 5 were run again with the c
 section (2026-12-20), in a separate folder, so that `results/tables` keeps the values of the
 experiment. The oracle still passes the 14 tasks. The naive control still fails the 4 tasks it
 attempts, and its false convergence claim is flagged on each of them.
+
+With the sphere tasks and the grader of the final experiment (2026-12-21), the oracle passes
+the 16 tasks and the naive control is rejected on its 5, each time with its false convergence
+claim flagged ([results/tables/benchmark_validation.md](../results/tables/benchmark_validation.md)).
+
+## 9. Final experiment: two models and a second agent (224 runs)
+
+The 16 tasks, the agent alone (`baseline`) and with the MCP server and Skill (`mcp`):
+
+| Agent | Model | Runs | Code |
+|---|---|---:|---|
+| Claude Code 2.1.353 | Claude Haiku 5.5 | 96 (3 per task and configuration) | tag `experiments-final` |
+| Claude Code 2.1.353 | Claude Sonnet 5.5 | 96 (3 per task and configuration) | tag `experiments-final` |
+| Codex CLI 0.179.0-alpha.5.1 | GPT-6.2 (`gpt-6.2-sol`, medium effort) | 32 (1 per task and configuration) | same, with `benchmark/run_codex.py` |
+
+The runs used a read-only copy of the code. The agent's folder held only the starting case, the
+MCP configuration and the Skill; no run opened a record file. Claude Opus 5.5 was left out (about
+0.30 USD per run; two runs used up the account's quota). The Claude runs cost 13.35 USD at API
+prices (Haiku 1.47, Sonnet 11.88); Codex ran on a ChatGPT subscription.
+
+### Results
+
+[results/tables/final_models.md](../results/tables/final_models.md),
+[per task](../results/tables/final_models_by_task.md),
+[tool use](../results/tables/final_models_tools.md):
+
+| Agent and model | Solved alone | Solved with MCP + Skill | False claims alone | False claims with MCP + Skill | Sign test p (tasks) |
+|---|---:|---:|---:|---:|---:|
+| Claude Code, Haiku 5.5 | 17 / 48 | 46 / 48 | 26 | 0 | 0.0005 (12 better, 0 worse) |
+| Claude Code, Sonnet 5.5 | 22 / 48 | 44 / 48 | 23 | 4 | 0.002 (10 better, 0 worse) |
+| Codex, GPT-6.2 | 15 / 16 | 14 / 16 | 0 | 1 | 1 (0 better, 1 worse) |
+
+Checked by hand:
+- **Haiku with the tools**, 2 failures: L1-sst (an exact result reported "Converged: no") and
+  L3-short (the answer gives only the fix).
+- **Sonnet with the tools**, 4 failures, all false claims (L3-model twice, L3-patch, L3-syntax):
+  each in a run that started simpleFoam in the shell, stopped at 283 iterations by the
+  tutorial's tolerance, x_r 1.1 % from the converged value, without `check_convergence`.
+  Sonnet started the solver in the shell in 14 of its 48 runs with the tools; through
+  `run_solver` only, 34 of 34 runs were solved.
+- **Codex**, L3-short in both configurations: the case was repaired and run to convergence, but
+  the answer never says what was wrong. With the tools, L2-mesh: on the finest mesh at a
+  relaxation factor of 0.5, `check_convergence` gave CONVERGED WITH WARNINGS after 5 000
+  iterations (pressure difference within 1 % over the last tenth of the run); continued 500
+  iterations, C_p still moved by 0.8 %. A real false claim, and a limit of the check.
+
+### Corrections of the grader
+
+Every failure was read, and seven faults of the grader were found; each hid a correct result.
+Each was corrected, covered by a test, and every run of both experiments was graded again (a
+copy of the grades before the last regrading was kept to list the changes):
+
+| Fault | Correction | Runs changed (all failed → solved) |
+|---|---|---|
+| Velocity read only from `fixedValue` | free-stream conditions read too | Haiku alone L1-sphere (2) |
+| Sphere recognised only by its meshing dictionaries | the mesh's patch names read too | Codex alone L1-sphere (with the next) |
+| Fields written in binary not readable | the grader's copy converted to text | (same run) |
+| `controlDict` written on one line: the continued run restarted from 0 | edited with the dictionary parser | Sonnet L1-sphere, alone and with the tools |
+| L3-short: the short run stated in words the keyword list missed | "only 60", "would have stopped", ... added; the fix alone still does not count | Haiku with the tools (1), Sonnet with the tools (3) |
+| The converged C_p depends on the relaxation factor of U (−1.3 % at 0.5) | with another factor: x_r alone against the reference, and 500 more iterations to check that the run has settled | Codex alone L1-sst, L2-mesh, L2-models, L2-sweep, L3-missing, L3-patch; Sonnet alone L2-sweep; Sonnet with the tools L3-patch (2) |
+| A time folder left from an earlier run read instead of the last run's | the folder written last | Sonnet alone L3-sphere |
+
+19 runs changed: 12 of the agents alone, 7 with the tools. No run of the first experiment
+changed (only mean scores, by 0.004). The oracle still passes 16 of 16 and the naive control
+is still rejected on 5 of 5. The relaxation rule was checked on the histories of the study
+runs: no stopping point more than 0.75 % from the final value passes it, nor any point of the
+oscillating run at 5 m/s.
+
