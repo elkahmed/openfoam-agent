@@ -112,5 +112,34 @@
    "water_left_domain_m3": 1.3971770019616182e-05,
    "note": "tutorial settings (maxCo 1); the volumes are alpha.water times the cell volumes"
   }
+ },
+ "sphere": {
+  "Re100": {
+   "cd": 1.087,
+   "tolerance": 0.05,
+   "source": "standard drag curve, Clift, Grace & Weber (1978): Cd = 24/Re (1 + 0.1935 Re^0.6305), 20 <= Re <= 260",
+   "study": {
+    "sphere_Re100_L2": {
+     "cells": 18875,
+     "cd": 1.14731,
+     "converged": true
+    },
+    "sphere_Re100_L3": {
+     "cells": 25919,
+     "cd": 1.10873,
+     "converged": true
+    },
+    "sphere_Re100_L4": {
+     "cells": 58787,
+     "cd": 1.1029,
+     "converged": true
+    },
+    "sphere_Re100_L5": {
+     "cells": 251319,
+     "cd": 1.10097,
+     "converged": true
+    }
+   }
+  }
  }
 }

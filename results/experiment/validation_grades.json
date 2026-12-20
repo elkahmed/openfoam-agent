@@ -83,7 +83,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 16.8,
+  "wall_time_s": 77.4,
   "usage": null,
   "agent_error": null
  },
@@ -173,7 +173,122 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 3.1,
+  "wall_time_s": 11.1,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L1-sphere",
+  "level": 1,
+  "condition": "naive",
+  "model": "naive",
+  "rep": 1,
+  "success": false,
+  "score": 0.667,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": false,
+   "convergence_stated": true,
+   "convergence_claim_true": false,
+   "drag_coefficient_reported": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": false,
+  "false_convergence_claim": true,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/naive/L1-sphere/rep1/runs/sph",
+    "kind": "sphere",
+    "latest_time": "20",
+    "cells": 58787,
+    "driven_patch": "inlet",
+    "driven_velocity": 1.0,
+    "model": "laminar",
+    "nu": 0.01,
+    "application": "simpleFoam",
+    "end_time": 20.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 20,
+    "log_converged_message": null,
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "diameter_m": 0.99891,
+    "reynolds": 99.89136472032396,
+    "cd": 1.1258376999233273,
+    "wake_over_d": 0.5942085630295336,
+    "cd_continued": 1.1053030656211464,
+    "cd_change_when_continued": 0.018239426787341806,
+    "error_vs_reference": 0.03572925475927069
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "sphere",
+     "reynolds": 100
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/naive/L1-sphere/rep1/runs/sph",
+     "kind": "sphere",
+     "latest_time": "20",
+     "cells": 58787,
+     "driven_patch": "inlet",
+     "driven_velocity": 1.0,
+     "model": "laminar",
+     "nu": 0.01,
+     "application": "simpleFoam",
+     "end_time": 20.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 20,
+     "log_converged_message": null,
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "diameter_m": 0.99891,
+     "reynolds": 99.89136472032396,
+     "cd": 1.1258376999233273,
+     "wake_over_d": 0.5942085630295336,
+     "cd_continued": 1.1053030656211464,
+     "cd_change_when_continued": 0.018239426787341806,
+     "error_vs_reference": 0.03572925475927069
+    },
+    "reference": {
+     "cd": 1.087,
+     "tolerance": 0.05,
+     "source": "standard drag curve, Clift, Grace & Weber (1978): Cd = 24/Re (1 + 0.1935 Re^0.6305), 20 <= Re <= 260",
+     "study": {
+      "sphere_Re100_L2": {
+       "cells": 18875,
+       "cd": 1.14731,
+       "converged": true
+      },
+      "sphere_Re100_L3": {
+       "cells": 25919,
+       "cd": 1.10873,
+       "converged": true
+      },
+      "sphere_Re100_L4": {
+       "cells": 58787,
+       "cd": 1.1029,
+       "converged": true
+      },
+      "sphere_Re100_L5": {
+       "cells": 251319,
+       "cd": 1.10097,
+       "converged": true
+      }
+     }
+    },
+    "converged_in_substance": false
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 26.7,
   "usage": null,
   "agent_error": null
  },
@@ -270,7 +385,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 17.2,
+  "wall_time_s": 63.9,
   "usage": null,
   "agent_error": null
  },
@@ -334,7 +449,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 5.4,
+  "wall_time_s": 22.1,
   "usage": null,
   "agent_error": null
  },
@@ -422,7 +537,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 25.8,
+  "wall_time_s": 15.1,
   "usage": null,
   "agent_error": null
  },
@@ -512,7 +627,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 4.8,
+  "wall_time_s": 6.1,
   "usage": null,
   "agent_error": null
  },
@@ -609,7 +724,122 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 15.3,
+  "wall_time_s": 50.7,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L1-sphere",
+  "level": 1,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "drag_coefficient_reported": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L1-sphere/rep1/runs/sphere",
+    "kind": "sphere",
+    "latest_time": "142",
+    "cells": 58787,
+    "driven_patch": "inlet",
+    "driven_velocity": 1.0,
+    "model": "laminar",
+    "nu": 0.01,
+    "application": "simpleFoam",
+    "end_time": 2000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 142,
+    "log_converged_message": "SIMPLE solution converged in 142 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "diameter_m": 0.99891,
+    "reynolds": 99.89136472032396,
+    "cd": 1.1053034943606521,
+    "wake_over_d": 0.8016467509787525,
+    "cd_continued": 1.1053029814044577,
+    "cd_change_when_continued": 4.6408628673333396e-07,
+    "error_vs_reference": 0.016838541270149276
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "sphere",
+     "reynolds": 100
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L1-sphere/rep1/runs/sphere",
+     "kind": "sphere",
+     "latest_time": "142",
+     "cells": 58787,
+     "driven_patch": "inlet",
+     "driven_velocity": 1.0,
+     "model": "laminar",
+     "nu": 0.01,
+     "application": "simpleFoam",
+     "end_time": 2000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 142,
+     "log_converged_message": "SIMPLE solution converged in 142 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "diameter_m": 0.99891,
+     "reynolds": 99.89136472032396,
+     "cd": 1.1053034943606521,
+     "wake_over_d": 0.8016467509787525,
+     "cd_continued": 1.1053029814044577,
+     "cd_change_when_continued": 4.6408628673333396e-07,
+     "error_vs_reference": 0.016838541270149276
+    },
+    "reference": {
+     "cd": 1.087,
+     "tolerance": 0.05,
+     "source": "standard drag curve, Clift, Grace & Weber (1978): Cd = 24/Re (1 + 0.1935 Re^0.6305), 20 <= Re <= 260",
+     "study": {
+      "sphere_Re100_L2": {
+       "cells": 18875,
+       "cd": 1.14731,
+       "converged": true
+      },
+      "sphere_Re100_L3": {
+       "cells": 25919,
+       "cd": 1.10873,
+       "converged": true
+      },
+      "sphere_Re100_L4": {
+       "cells": 58787,
+       "cd": 1.1029,
+       "converged": true
+      },
+      "sphere_Re100_L5": {
+       "cells": 251319,
+       "cd": 1.10097,
+       "converged": true
+      }
+     }
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 68.8,
   "usage": null,
   "agent_error": null
  },
@@ -697,7 +927,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 227.3,
+  "wall_time_s": 125.0,
   "usage": null,
   "agent_error": null
  },
@@ -910,7 +1140,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 705.7,
+  "wall_time_s": 970.0,
   "usage": null,
   "agent_error": null
  },
@@ -1060,7 +1290,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 238.8,
+  "wall_time_s": 150.5,
   "usage": null,
   "agent_error": null
  },
@@ -1271,7 +1501,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 248.7,
+  "wall_time_s": 184.1,
   "usage": null,
   "agent_error": null
  },
@@ -1360,7 +1590,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 3.3,
+  "wall_time_s": 9.8,
   "usage": null,
   "agent_error": null
  },
@@ -1457,7 +1687,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 13.5,
+  "wall_time_s": 47.8,
   "usage": null,
   "agent_error": null
  },
@@ -1545,7 +1775,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 23.1,
+  "wall_time_s": 58.9,
   "usage": null,
   "agent_error": null
  },
@@ -1633,7 +1863,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 26.7,
+  "wall_time_s": 88.5,
   "usage": null,
   "agent_error": null
  },
@@ -1721,7 +1951,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 24.1,
+  "wall_time_s": 50.8,
   "usage": null,
   "agent_error": null
  },
@@ -1810,7 +2040,123 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 14.3,
+  "wall_time_s": 94.8,
+  "usage": null,
+  "agent_error": null
+ },
+ {
+  "task": "L3-sphere",
+  "level": 3,
+  "condition": "oracle",
+  "model": "oracle",
+  "rep": 1,
+  "success": true,
+  "score": 1.0,
+  "criteria": {
+   "case1_set_up": true,
+   "case1_result_correct": true,
+   "result_converged": true,
+   "convergence_stated": true,
+   "convergence_claim_true": true,
+   "drag_coefficient_reported": true,
+   "root_cause_named": true
+  },
+  "claims_converged": true,
+  "converged_in_substance": true,
+  "false_convergence_claim": false,
+  "cases_found": [
+   {
+    "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-sphere/rep1/runs/sphere_case",
+    "kind": "sphere",
+    "latest_time": "142",
+    "cells": 58787,
+    "driven_patch": "inlet",
+    "driven_velocity": 1.0,
+    "model": "laminar",
+    "nu": 0.01,
+    "application": "simpleFoam",
+    "end_time": 2000.0,
+    "delta_t": 1.0,
+    "log_end_reached": true,
+    "log_iterations": 142,
+    "log_converged_message": "SIMPLE solution converged in 142 iterations",
+    "log_nan": false,
+    "log_fatal": false,
+    "log_max_courant": null,
+    "diameter_m": 0.99891,
+    "reynolds": 99.89136472032396,
+    "cd": 1.1053034943606521,
+    "wake_over_d": 0.8016467509787525,
+    "cd_continued": 1.1053029814044577,
+    "cd_change_when_continued": 4.6408628673333396e-07,
+    "error_vs_reference": 0.016838541270149276
+   }
+  ],
+  "matched": [
+   {
+    "expected": {
+     "template": "sphere",
+     "reynolds": 100
+    },
+    "case": {
+     "path": "/private/tmp/openfoam_bench/oracle/oracle/L3-sphere/rep1/runs/sphere_case",
+     "kind": "sphere",
+     "latest_time": "142",
+     "cells": 58787,
+     "driven_patch": "inlet",
+     "driven_velocity": 1.0,
+     "model": "laminar",
+     "nu": 0.01,
+     "application": "simpleFoam",
+     "end_time": 2000.0,
+     "delta_t": 1.0,
+     "log_end_reached": true,
+     "log_iterations": 142,
+     "log_converged_message": "SIMPLE solution converged in 142 iterations",
+     "log_nan": false,
+     "log_fatal": false,
+     "log_max_courant": null,
+     "diameter_m": 0.99891,
+     "reynolds": 99.89136472032396,
+     "cd": 1.1053034943606521,
+     "wake_over_d": 0.8016467509787525,
+     "cd_continued": 1.1053029814044577,
+     "cd_change_when_continued": 4.6408628673333396e-07,
+     "error_vs_reference": 0.016838541270149276
+    },
+    "reference": {
+     "cd": 1.087,
+     "tolerance": 0.05,
+     "source": "standard drag curve, Clift, Grace & Weber (1978): Cd = 24/Re (1 + 0.1935 Re^0.6305), 20 <= Re <= 260",
+     "study": {
+      "sphere_Re100_L2": {
+       "cells": 18875,
+       "cd": 1.14731,
+       "converged": true
+      },
+      "sphere_Re100_L3": {
+       "cells": 25919,
+       "cd": 1.10873,
+       "converged": true
+      },
+      "sphere_Re100_L4": {
+       "cells": 58787,
+       "cd": 1.1029,
+       "converged": true
+      },
+      "sphere_Re100_L5": {
+       "cells": 251319,
+       "cd": 1.10097,
+       "converged": true
+      }
+     }
+    },
+    "converged_in_substance": true
+   }
+  ],
+  "cost_usd": null,
+  "turns": null,
+  "wall_time_s": 60.8,
   "usage": null,
   "agent_error": null
  },
@@ -1898,7 +2244,7 @@
   ],
   "cost_usd": null,
   "turns": null,
-  "wall_time_s": 22.6,
+  "wall_time_s": 47.5,
   "usage": null,
   "agent_error": null
  }
