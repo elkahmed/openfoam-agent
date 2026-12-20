@@ -524,6 +524,26 @@ def transcript_stats(path: Path) -> dict:
             ev = json.loads(line)
         except json.JSONDecodeError:
             continue
+        item = ev.get("item") if ev.get("type") == "item.completed" else None
+        if isinstance(item, dict):         # Codex CLI (--json): one event per finished item
+            if item.get("type") == "command_execution":
+                name, cmd = "shell", item.get("command") or ""
+            elif item.get("type") == "mcp_tool_call":
+                name = f"mcp__{item.get('server')}__{item.get('tool')}"
+                cmd = json.dumps(item.get("arguments") or {})
+            else:
+                continue
+            calls[name] = calls.get(name, 0) + 1
+            if name.endswith("run_solver") or re.search(
+                    r"(^|[;&|'\"\s])(simpleFoam|icoFoam|interFoam|pimpleFoam|foamRun)(\s|$|;|&|')", cmd) \
+                    and "-postProcess" not in cmd:
+                solver_runs += 1
+            failed = item.get("status") == "failed" or item.get("error") or \
+                item.get("exit_code") not in (None, 0)
+            errors += bool(failed)
+            if re.search(r'plausibility_warnings\\?"\s*:\s*\[\s*\\?"', json.dumps(item.get("result"))):
+                inspect_warned += 1
+            continue
         msg = ev.get("message")
         if not isinstance(msg, dict):      # some events carry a plain-text message
             continue
@@ -736,6 +756,7 @@ def grade_run(run: Path, tmp: Path) -> dict:
         "criteria": criteria, "claims_converged": claim, "converged_in_substance": truth,
         "false_convergence_claim": bool(claim is True and truth is False),
         "cases_found": cases, "matched": matched,
+        "agent": meta.get("agent", "claude"), "reasoning_effort": meta.get("reasoning_effort"),
         "cost_usd": meta.get("total_cost_usd"), "turns": meta.get("num_turns"),
         "wall_time_s": meta.get("wall_time_s"), "usage": meta.get("usage"),
         "agent_error": meta.get("is_error"), **stats,

@@ -152,3 +152,27 @@ def test_free_stream_velocity_is_read(tmp_path, bc, entry):
         "    sphere { type noSlip; }\n}\n")
     s = case_settings(tmp_path, "sphere")
     assert s["driven_velocity"] == 1.0 and s["driven_patch"] == "inlet"
+
+
+def test_codex_transcript_stats(tmp_path):
+    """Tool calls, solver runs, errors and plausibility warnings are read from Codex's events
+    as from Claude Code's."""
+    from benchmark.grade import transcript_stats
+    events = [
+        {"type": "item.completed", "item": {"type": "command_execution", "status": "completed",
+         "command": "/bin/zsh -lc \"docker run --rm img bash -c 'cd /runs/c && simpleFoam'\"",
+         "exit_code": 0}},
+        {"type": "item.completed", "item": {"type": "command_execution", "status": "failed",
+         "command": "/bin/zsh -lc 'cat missing'", "exit_code": 1}},
+        {"type": "item.completed", "item": {"type": "mcp_tool_call", "server": "openfoam",
+         "tool": "run_solver", "arguments": {"name": "c"}, "status": "completed",
+         "result": {"content": [{"type": "text", "text": "{}"}]}}},
+        {"type": "item.completed", "item": {"type": "mcp_tool_call", "server": "openfoam",
+         "tool": "inspect_case", "arguments": {"name": "c"}, "status": "completed",
+         "result": {"content": [{"type": "text", "text": json.dumps(
+             {"plausibility_warnings": ["gravity points up"]})}]}}},
+        {"type": "item.completed", "item": {"type": "agent_message", "text": "done"}}]
+    (tmp_path / "t.jsonl").write_text("\n".join(json.dumps(e) for e in events))
+    s = transcript_stats(tmp_path / "t.jsonl")
+    assert s["tool_calls"] == 4 and s["mcp_tool_calls"] == 2 and s["solver_runs"] == 2
+    assert s["tool_errors"] == 1 and s["inspections_with_plausibility_warning"] == 1
