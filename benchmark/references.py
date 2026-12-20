@@ -84,7 +84,7 @@ def pitz_tutorial_inlet(U: float) -> dict:
     os.environ["OPENFOAM_AGENT_RUNS"] = runs          # pitz_metrics points it at its scratch copy
     return {"x_r_over_h": m["x_r_over_h"], "cp": m["cp"], "case": name, "verdict": verdict,
             "residual_tolerance": tol, "iterations": s.get("log_iterations"),
-            "inlet_turbulence": "tutorial"}
+            "inlet_turbulence": "tutorial", "relaxation_U": 0.7}
 
 
 SPHERE_TOLERANCE = 0.05
@@ -121,7 +121,8 @@ def main(argv=None) -> None:
             p = r["parameters"]
             key = f"U{p['inlet_velocity']:g}_{p['turbulence_model']}_cells{r['cells']}"
             ref["pitzDaily"][key] = {"x_r_over_h": r["reattachment_over_h"],
-                                     "cp": r["pressure_rise_coefficient"], "case": r["case"]}
+                                     "cp": r["pressure_rise_coefficient"], "case": r["case"],
+                                     "relaxation_U": p.get("relaxation_factor", 0.9)}
     for U in (5, 15):
         ref["pitzDaily"][f"U{U}_kEpsilon_cells12225_tutorial_inlet"] = pitz_tutorial_inlet(U)
     cav = {r["parameters"]["mesh_cells"]: r for r in json.loads((STUDIES / "cavity.json").read_text())}

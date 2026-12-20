@@ -367,6 +367,49 @@ def relaxation_study() -> None:
     pl.save(fig, FIG / "relaxation_study")
 
 
+def relaxation_u10() -> None:
+    """The converged pressure rise depends on the relaxation factor of U: runs at 10 m/s far past
+    convergence, compared with the reference that the grader uses (residual tolerance 1e-4)."""
+    recs = load("relaxation_u10")
+    ref = next((r for r in load("velocity") if r["parameters"]["inlet_velocity"] == 10), None)
+    if not recs or ref is None:
+        return
+    rows = []
+    for r in recs:
+        rows.append([f"{r['parameters']['relaxation_factor']:g}", r.get("time_steps"),
+                     f"{r['reattachment_over_h']:.3f}", f"{r['pressure_rise_coefficient']:.5f}",
+                     f"{(r['pressure_rise_coefficient'] / ref['pressure_rise_coefficient'] - 1) * 100:+.2f}",
+                     r.get("verdict", "").split(":")[0]])
+    rows.append([f"0.9, tolerance {TOL_REF:g} (reference)", ref.get("time_steps"),
+                 f"{ref['reattachment_over_h']:.3f}", f"{ref['pressure_rise_coefficient']:.5f}",
+                 "0", ref.get("verdict", "").split(":")[0]])
+    write_table("relaxation_u10",
+                ["relaxation factor of U", "iterations", "x_r / h", "C_p",
+                 "C_p vs reference (%)", "verdict"], rows,
+                "The converged result depends on the relaxation factor (U = 10 m/s, k-epsilon, "
+                "12 225 cells, 8 000 iterations)",
+                "The reattachment length changes by less than 0.1 %; the pressure-rise coefficient "
+                "falls by about 0.3 % for each 0.1 removed from the factor.")
+    fig, ax = plt.subplots(figsize=(7.2, 2.8))
+    for i, r in enumerate(recs):
+        d = read_csv(DATA / f"{r['case']}_dp.csv")
+        ax.plot(d["iteration"], -d["p_in_minus_p_out"] / 50.0, color=pl.SERIES[i], lw=1.2,
+                label=f"relaxation {r['parameters']['relaxation_factor']:g}")
+    ax.axhline(ref["pressure_rise_coefficient"], color=pl.INK2, lw=0.8, ls="--",
+               label="reference of the grader")
+    ax.set_xlabel("SIMPLE iteration")
+    ax.set_ylabel("C$_p$")
+    ax.set_ylim(0.104, 0.110)
+    ax.set_xlim(0, 8000)
+    ax.legend(loc="lower right", ncol=2)
+    ax.set_title("U = 10 m/s: the pressure-rise coefficient during the iterations", loc="left")
+    fig.tight_layout()
+    pl.save(fig, FIG / "relaxation_u10")
+
+
+TOL_REF = 1e-4
+
+
 MODEL_LABEL = {"kEpsilon": "k-epsilon", "realizableKE": "realizable k-epsilon",
                "RNGkEpsilon": "RNG k-epsilon", "kOmegaSST": "k-omega SST"}
 
@@ -762,7 +805,8 @@ def tool_table() -> None:
 
 def main() -> None:
     FIG.mkdir(parents=True, exist_ok=True)
-    for step in (tolerance_study, velocity_sweep, mesh_study, relaxation_study, turbulence_models,
+    for step in (tolerance_study, velocity_sweep, mesh_study, relaxation_study, relaxation_u10,
+                 turbulence_models,
                  pitz_fields_and_residuals, cavity, dambreak, sphere, tool_table):
         try:
             step()

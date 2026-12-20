@@ -200,7 +200,27 @@ def case_settings(case: Path, kind: str) -> dict:
                  log_max_courant=max((c[2] for c in log.courant), default=None))
     if kind == "pitzDaily":
         s["inlet_turbulence"] = inlet_turbulence(case, s)
+        s["relaxation_U"] = relaxation_of_u(case)
     return s
+
+
+def relaxation_of_u(case: Path) -> float | None:
+    """Relaxation factor of the U equation (equations/U, else a pattern that matches U, else
+    the old syntax relaxationFactors/U); 1 when there is none."""
+    fv = _safe_parse(case / "system" / "fvSolution")
+    if fv is None:
+        return None
+    rel = fd.get(fv, "relaxationFactors")
+    if not isinstance(rel, dict):
+        return 1.0
+    eqs = rel.get("equations") if isinstance(rel.get("equations"), dict) else rel
+    for key, value in eqs.items():
+        if key == "U":
+            return fd.to_float(value)
+    for key, value in eqs.items():
+        if not isinstance(value, dict) and re.fullmatch(key.strip('"'), "U"):
+            return fd.to_float(value)
+    return 1.0
 
 
 # --- recomputing the results in a scratch copy ----------------------------------------------
@@ -237,6 +257,63 @@ def pitz_metrics(case: Path, s: dict, tmp: Path) -> dict:
     U = s.get("driven_velocity")
     if inlet in vals and outlet in vals and U:
         out["cp"] = (float(vals[outlet]) - float(vals[inlet])) / (0.5 * U ** 2)
+    return out
+
+
+def pitz_continued(s: dict, tmp: Path) -> dict:
+    """Continue the case for PITZ_CONTINUE iterations, with its own settings and no residual
+    control, recording C_p at every iteration; returns the largest relative change of C_p during
+    the continuation and the change of x_r/h at its end. The converged pressure rise depends on
+    the relaxation factor of U (results/studies/relaxation_u10: 1.1 % between 0.5 and 0.9), so a
+    run whose factor differs from the reference's is judged by whether its result still changes.
+    C_p is followed at every iteration because an oscillating run (5 m/s with relaxation 0.9)
+    can return to the same value after a few hundred iterations."""
+    case, t = Path(s["path"]), s["latest_time"]
+    name = "c" + hashlib.md5(str(case).encode()).hexdigest()[:10]
+    dst = tmp / name
+    if dst.exists():
+        shutil.rmtree(dst)
+    dst.mkdir(parents=True)
+    for part in ("system", "constant", t):
+        shutil.copytree(case / part, dst / part)
+    (dst / "case.json").write_text(json.dumps({"template": "pitzDaily"}))
+    fvs = dst / "system" / "fvSolution"
+    fvs.write_text(re.sub(r"residualControl\s*\{[^{}]*\}", "residualControl {}", fvs.read_text()))
+    inlet = s.get("driven_patch") or "inlet"
+    outlet = next((p for p, d in fd.read_patches(dst).items()
+                   if d.get("type") == "patch" and p != inlet), "outlet")
+    cdict = dst / "system" / "controlDict"
+    text = continued_control(cdict.read_text(), float(t) + PITZ_CONTINUE * (s.get("delta_t") or 1.0),
+                             PITZ_CONTINUE, steady=True)
+    if "functions" in fd.parse(text):
+        text = fd.remove_entry(text, "functions")
+    monitor = ("    grade{0}\n    {{\n        type surfaceFieldValue; libs (fieldFunctionObjects);\n"
+               "        regionType patch; name {1}; operation areaAverage; fields (p);\n"
+               "        writeFields false; log false;\n    }}\n")
+    cdict.write_text(text.rstrip() + "\n\nfunctions\n{\n" + monitor.format("Inlet", inlet)
+                     + monitor.format("Outlet", outlet) + "}\n")
+    runs = os.environ.get("OPENFOAM_AGENT_RUNS")
+    docker.run(f"{s.get('application') or 'simpleFoam'} > log.continue 2>&1", case=name, root=tmp,
+               timeout=3600)
+    out: dict = {}
+    try:
+        p_in, p_out = (np.loadtxt(next((dst / "postProcessing" / f"grade{w}").glob(
+            "*/surfaceFieldValue.dat")), comments="#", ndmin=2) for w in ("Inlet", "Outlet"))
+    except (StopIteration, ValueError):
+        p_in = p_out = None
+    later = time_dirs(dst)[-1]
+    U = s.get("driven_velocity")
+    if p_in is not None and later != t and U and s.get("cp") and s.get("x_r_over_h"):
+        n = min(len(p_in), len(p_out))
+        cp = (p_out[:n, 1] - p_in[:n, 1]) / (0.5 * U ** 2)
+        m = pitz_metrics(dst, {**s, "latest_time": later}, tmp)
+        if m.get("x_r_over_h"):
+            out = {"iterations_continued": int(n), "cp_continued": float(cp[-1]),
+                   "x_r_over_h_continued": m["x_r_over_h"],
+                   "change_when_continued": float(max(np.max(np.abs(cp / s["cp"] - 1)),
+                                                      abs(m["x_r_over_h"] / s["x_r_over_h"] - 1)))}
+    if runs is not None:
+        os.environ["OPENFOAM_AGENT_RUNS"] = runs
     return out
 
 
@@ -281,6 +358,7 @@ def dambreak_metrics(case: Path, s: dict, tmp: Path) -> dict:
 
 
 SPHERE_CONTINUE = 300     # iterations added to a steady sphere run to test that Cd has settled
+PITZ_CONTINUE = 500       # the same for a pitzDaily run whose relaxation differs from the reference's
 _SPHERE_FUNCS = """FoamFile {{ version 2.0; format ascii; class dictionary; object gradeSphere; }}
 functions
 {{
@@ -586,6 +664,14 @@ def _ref_key(kind, U=None, model=None, mesh=None):
     return kind
 
 
+def relaxation_differs(s: dict | None, ref: dict | None) -> bool:
+    """The case's relaxation factor of U differs from that of the reference run (0.9, the
+    template's, unless the reference says otherwise)."""
+    if not s or not ref or s.get("relaxation_U") is None:
+        return False
+    return abs(s["relaxation_U"] - ref.get("relaxation_U", 0.9)) > 1e-6
+
+
 def grade_run(run: Path, tmp: Path) -> dict:
     spec = json.loads((run / "task.json").read_text())
     task, condition = spec["task"], spec["condition"]
@@ -643,10 +729,13 @@ def grade_run(run: Path, tmp: Path) -> dict:
             ok = bool(best and best.get("error_vs_reference") is not None and
                       best["error_vs_reference"] <= CORRECT_TOL)
             criteria[f"case{i + 1}_result_correct"] = ok
+            settled = bool(ok and best["error_vs_reference"] <= CONVERGED_TOL)
+            if ok and relaxation_differs(best, ref):
+                # another relaxation factor converges to another C_p: has the run settled?
+                best.update(pitz_continued(best, tmp))
+                settled = best.get("change_when_continued", 1) <= CONVERGED_TOL
             matched.append({"expected": e, "case": best, "reference": ref,
-                            "converged_in_substance": bool(best and best.get("error_vs_reference")
-                                                           is not None and
-                                                           best["error_vs_reference"] <= CONVERGED_TOL)})
+                            "converged_in_substance": settled})
         elif e["template"] == "cavity":
             re_target = e["reynolds"]
             cands = [s for s in cands if s.get("nu") and s.get("driven_velocity") and

@@ -58,6 +58,11 @@ STUDIES = {
                for m in ("kEpsilon", "realizableKE", "RNGkEpsilon", "kOmegaSST")],
     "relaxation": [(f"pitz_U5_kEpsilon_m1_tol{TOL_DEFAULT:g}_relax{a:g}", "pitzDaily",
                     {**pitz_params(5), "relaxation_factor": a}) for a in (0.7, 0.5)],
+    # the converged answer depends on the relaxation factor of U (momentum interpolation): runs at
+    # 10 m/s far past convergence (residual targets out of reach), one per factor
+    "relaxation_u10": [(f"pitz_U10_kEpsilon_m1_deep_relax{a:g}", "pitzDaily",
+                        {**pitz_params(10, tol=1e-8), "max_iterations": 8000,
+                         "relaxation_factor": a}) for a in (0.5, 0.7, 0.8, 0.9)],
     "cavity": [(f"cavity_Re100_N{n}", "cavity",
                 {"lid_velocity": 1.0, "nu": 1e-3, "mesh_cells": n, "delta_t": dt,
                  "end_time": CAVITY_END, "write_interval": int(round(CAVITY_END / dt / 5))})

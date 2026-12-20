@@ -1,0 +1,194 @@
+[
+ {
+  "case": "pitz_U10_kEpsilon_m1_deep_relax0.5",
+  "template": "pitzDaily",
+  "parameters": {
+   "inlet_velocity": 10,
+   "turbulence_model": "kEpsilon",
+   "mesh_refinement": 1.0,
+   "residual_tolerance": 1e-08,
+   "max_iterations": 8000,
+   "relaxation_factor": 0.5
+  },
+  "cells": 12225,
+  "status": "completed",
+  "time_steps": 8000,
+  "solver_message": null,
+  "last_time": 8000.0,
+  "converged": true,
+  "verdict": "CONVERGED WITH WARNINGS: residuals above the tolerance (Ux 4.7e-07 > 1e-08, flat, Uy 9.9e-06 > 1e-08, flat, p 6.6e-05 > 1e-07, increasing, epsilon 9.2e-06 > 1e-08, flat, k 9.5e-06 > 1e-08, flat) after dropping by at least 2 orders of magnitude, but the key quantity is stable and mass is conserved: the solution no longer changes",
+  "warnings": [
+   "residuals above the tolerance (Ux 4.7e-07 > 1e-08, flat, Uy 9.9e-06 > 1e-08, flat, p 6.6e-05 > 1e-07, increasing, epsilon 9.2e-06 > 1e-08, flat, k 9.5e-06 > 1e-08, flat) after dropping by at least 2 orders of magnitude, but the key quantity is stable and mass is conserved: the solution no longer changes"
+  ],
+  "checks": {
+   "solver finished cleanly": true,
+   "residuals below tolerance": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 2.8394784536365512e-05,
+  "reattachment_x_m": 0.17851,
+  "reattachment_over_h": 7.028,
+  "dp_in_out": -5.317878,
+  "pressure_rise_coefficient": 0.10635756,
+  "mass_imbalance_pct_final": 0.0,
+  "execution_time_s": 593.28,
+  "yplus": {
+   "upperWall": {
+    "min": 4.41491,
+    "max": 14.4768,
+    "average": 9.3974
+   },
+   "lowerWall": {
+    "min": 0.168896,
+    "max": 26.098,
+    "average": 15.0311
+   }
+  },
+  "wall_time_s": 776.7
+ },
+ {
+  "case": "pitz_U10_kEpsilon_m1_deep_relax0.7",
+  "template": "pitzDaily",
+  "parameters": {
+   "inlet_velocity": 10,
+   "turbulence_model": "kEpsilon",
+   "mesh_refinement": 1.0,
+   "residual_tolerance": 1e-08,
+   "max_iterations": 8000,
+   "relaxation_factor": 0.7
+  },
+  "cells": 12225,
+  "status": "completed",
+  "time_steps": 8000,
+  "solver_message": null,
+  "last_time": 8000.0,
+  "converged": true,
+  "verdict": "CONVERGED WITH WARNINGS: residuals above the tolerance (Ux 5.9e-07 > 1e-08, decreasing, Uy 4.8e-06 > 1e-08, flat, p 1.4e-05 > 1e-07, decreasing, epsilon 9.1e-06 > 1e-08, flat, k 8.8e-06 > 1e-08, flat) after dropping by at least 2 orders of magnitude, but the key quantity is stable and mass is conserved: the solution no longer changes",
+  "warnings": [
+   "residuals above the tolerance (Ux 5.9e-07 > 1e-08, decreasing, Uy 4.8e-06 > 1e-08, flat, p 1.4e-05 > 1e-07, decreasing, epsilon 9.1e-06 > 1e-08, flat, k 8.8e-06 > 1e-08, flat) after dropping by at least 2 orders of magnitude, but the key quantity is stable and mass is conserved: the solution no longer changes"
+  ],
+  "checks": {
+   "solver finished cleanly": true,
+   "residuals below tolerance": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 1.7379484023781275e-05,
+  "reattachment_x_m": 0.17843,
+  "reattachment_over_h": 7.025,
+  "dp_in_out": -5.351137,
+  "pressure_rise_coefficient": 0.10702273999999999,
+  "mass_imbalance_pct_final": 0.0,
+  "execution_time_s": 573.59,
+  "yplus": {
+   "upperWall": {
+    "min": 4.42202,
+    "max": 14.4705,
+    "average": 9.39689
+   },
+   "lowerWall": {
+    "min": 0.184371,
+    "max": 26.0955,
+    "average": 15.0332
+   }
+  },
+  "wall_time_s": 756.7
+ },
+ {
+  "case": "pitz_U10_kEpsilon_m1_deep_relax0.8",
+  "template": "pitzDaily",
+  "parameters": {
+   "inlet_velocity": 10,
+   "turbulence_model": "kEpsilon",
+   "mesh_refinement": 1.0,
+   "residual_tolerance": 1e-08,
+   "max_iterations": 8000,
+   "relaxation_factor": 0.8
+  },
+  "cells": 12225,
+  "status": "completed",
+  "time_steps": 8000,
+  "solver_message": null,
+  "last_time": 8000.0,
+  "converged": true,
+  "verdict": "CONVERGED WITH WARNINGS: residuals above the tolerance (Ux 8.3e-06 > 1e-08, flat, Uy 4.7e-05 > 1e-08, flat, p 4.3e-04 > 1e-07, flat, epsilon 1.4e-05 > 1e-08, flat, k 8.8e-06 > 1e-08, flat) after dropping by at least 2 orders of magnitude, but the key quantity is stable and mass is conserved: the solution no longer changes",
+  "warnings": [
+   "residuals above the tolerance (Ux 8.3e-06 > 1e-08, flat, Uy 4.7e-05 > 1e-08, flat, p 4.3e-04 > 1e-07, flat, epsilon 1.4e-05 > 1e-08, flat, k 8.8e-06 > 1e-08, flat) after dropping by at least 2 orders of magnitude, but the key quantity is stable and mass is conserved: the solution no longer changes"
+  ],
+  "checks": {
+   "solver finished cleanly": true,
+   "residuals below tolerance": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 4.808324887713231e-05,
+  "reattachment_x_m": 0.1784,
+  "reattachment_over_h": 7.024,
+  "dp_in_out": -5.365694,
+  "pressure_rise_coefficient": 0.10731388000000001,
+  "mass_imbalance_pct_final": 3.937007873224035e-05,
+  "execution_time_s": 570.58,
+  "yplus": {
+   "upperWall": {
+    "min": 4.42413,
+    "max": 14.4679,
+    "average": 9.39668
+   },
+   "lowerWall": {
+    "min": 0.186235,
+    "max": 26.0928,
+    "average": 15.0308
+   }
+  },
+  "wall_time_s": 753.0
+ },
+ {
+  "case": "pitz_U10_kEpsilon_m1_deep_relax0.9",
+  "template": "pitzDaily",
+  "parameters": {
+   "inlet_velocity": 10,
+   "turbulence_model": "kEpsilon",
+   "mesh_refinement": 1.0,
+   "residual_tolerance": 1e-08,
+   "max_iterations": 8000,
+   "relaxation_factor": 0.9
+  },
+  "cells": 12225,
+  "status": "completed",
+  "time_steps": 8000,
+  "solver_message": null,
+  "last_time": 8000.0,
+  "converged": true,
+  "verdict": "CONVERGED WITH WARNINGS: residuals above the tolerance (Ux 6.6e-06 > 1e-08, flat, Uy 4.7e-05 > 1e-08, flat, p 1.3e-04 > 1e-07, flat, epsilon 2.8e-05 > 1e-08, flat, k 9.2e-06 > 1e-08, flat) after dropping by at least 2 orders of magnitude, but the key quantity is stable and mass is conserved: the solution no longer changes",
+  "warnings": [
+   "residuals above the tolerance (Ux 6.6e-06 > 1e-08, flat, Uy 4.7e-05 > 1e-08, flat, p 1.3e-04 > 1e-07, flat, epsilon 2.8e-05 > 1e-08, flat, k 9.2e-06 > 1e-08, flat) after dropping by at least 2 orders of magnitude, but the key quantity is stable and mass is conserved: the solution no longer changes"
+  ],
+  "checks": {
+   "solver finished cleanly": true,
+   "residuals below tolerance": true,
+   "mass conservation": true,
+   "key quantity stable": true
+  },
+  "key_quantity_rel_change": 5.7267347218346617e-05,
+  "reattachment_x_m": 0.17841,
+  "reattachment_over_h": 7.024,
+  "dp_in_out": -5.378283,
+  "pressure_rise_coefficient": 0.10756566,
+  "mass_imbalance_pct_final": 0.0,
+  "execution_time_s": 563.85,
+  "yplus": {
+   "upperWall": {
+    "min": 4.42611,
+    "max": 14.4656,
+    "average": 9.3966
+   },
+   "lowerWall": {
+    "min": 0.188357,
+    "max": 26.089,
+    "average": 15.0296
+   }
+  },
+  "wall_time_s": 752.1
+ }
+]

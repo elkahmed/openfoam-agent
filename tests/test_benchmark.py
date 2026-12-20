@@ -204,3 +204,22 @@ def test_continued_control_dict_on_one_line():
     d = fd.parse(continued_control(text, 544, 300, steady=True))
     assert (d["startFrom"], d["endTime"], d["writeInterval"], d["deltaT"]) == \
         ("latestTime", "544", "300", "1")
+
+
+@pytest.mark.parametrize("relax, expected", [
+    ("equations { U 0.7; \".*\" 0.5; }", 0.7),          # the U entry first
+    ("equations { \".*\" 0.6; }", 0.6),                 # a pattern that matches U
+    ("equations { \"(U|k|epsilon)\" 0.8; }", 0.8),
+    ("fields { p 0.3; } equations { p 0.5; }", 1.0),    # nothing for U
+    ("U 0.5; p 0.3;", 0.5),                             # the old syntax
+])
+def test_relaxation_of_u(tmp_path, relax, expected):
+    from benchmark.grade import relaxation_differs, relaxation_of_u
+    (tmp_path / "system").mkdir()
+    (tmp_path / "system" / "fvSolution").write_text(
+        f"FoamFile {{ version 2.0; class dictionary; object fvSolution; }}\n"
+        f"SIMPLE {{ consistent yes; }}\nrelaxationFactors {{ {relax} }}\n")
+    assert relaxation_of_u(tmp_path) == pytest.approx(expected)
+    # a run with another factor than the reference's is judged by continuing it
+    assert relaxation_differs({"relaxation_U": expected}, {"relaxation_U": 0.9}) == (expected != 0.9)
+    assert not relaxation_differs({"relaxation_U": 0.9}, {})       # 0.9 when the reference says nothing
