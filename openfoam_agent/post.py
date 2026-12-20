@@ -15,7 +15,7 @@ from . import plotting as pl
 from .case import case_dir, _time_dirs
 from .checks import key_quantity_series, solver_log
 from .errors import FoamAgentError
-from .templates import STEP_HEIGHT, load_meta
+from .templates import SPHERE_DIAMETER, STEP_HEIGHT, load_meta
 
 plt = pl.plt
 
@@ -69,15 +69,157 @@ def _pitz_triangulation(C: np.ndarray) -> mtri.Triangulation:
 CONTRACTION_START = 0.206  # m: end of the straight lower wall, start of the contraction
 
 
+_FUNCTIONS = "FoamFile {{ version 2.0; format ascii; class dictionary; object {obj}; }}\n" \
+    "functions\n{{\n{body}}}\n"
+
+
+def _sample(name: str, obj: str, body: str, fields: str) -> Path:
+    """Run one sampling function object (system/<obj>) on the latest time and return its
+    output folder postProcessing/<obj>/<time>."""
+    path = case_dir(name)
+    t = latest_time(path)
+    (path / "system" / obj).write_text(_FUNCTIONS.format(obj=obj, body=body))
+    docker.run(f"postProcess -dict system/{obj} -fields '({fields})' -latestTime "
+               f"> log.{obj} 2>&1", case=name, timeout=900)
+    out = path / "postProcessing" / obj / t
+    if not out.is_dir():
+        raise FoamAgentError(f"sampling failed (see log.{obj} in the case)")
+    return out
+
+
+def _raw(path: Path) -> np.ndarray:
+    return np.array([[float(x) for x in line.split()] for line in open(path)
+                     if line.strip() and not line.startswith("#")])
+
+
+_AXIS = """    wakeAxis
+    {{
+        type            sets;
+        libs            (sampling);
+        writeControl    writeTime;
+        interpolationScheme cellPoint;
+        setFormat       raw;
+        fields          (U);
+        sets
+        {{
+            axis {{ type uniform; axis x; start ({r:g} 0 0); end ({end:g} 0 0); nPoints {n}; }}
+        }}
+    }}
+"""
+
+
+def sphere_wake(name: str) -> dict:
+    """Length of the recirculation (wake) behind the sphere and drag coefficient.
+
+    The axial velocity is sampled on the axis behind the sphere; the wake closes where it turns
+    from backward to forward again. Cd is the last value of the forceCoeffs monitor."""
+    path = case_dir(name)
+    r = SPHERE_DIAMETER / 2
+    out_dir = _sample(name, "wakeAxis", _AXIS.format(r=r, end=r + 10 * SPHERE_DIAMETER, n=2001), "U")
+    data = _raw(out_dir / "axis_U.xy")
+    x, ux = data[:, 0], data[:, 1]
+    uin = fd.parse_uniform(fd.get(fd.parse((path / "0/U").read_text()), "boundaryField/inlet/value"))
+    uref = uin[0] if isinstance(uin, list) and uin[0] else 1.0
+    out = {"case": name, "time": out_dir.name, "diameter_m": SPHERE_DIAMETER,
+           "method": "axial velocity sampled on the axis behind the sphere; the wake closes "
+                     "where it turns from backward to forward again",
+           "min_axial_velocity_over_U": round(float(ux.min() / uref), 4)}
+    back = np.where((ux[:-1] < 0) & (ux[1:] >= 0))[0]
+    if ux[0] >= 0 and not (ux < 0).any():
+        out.update(wake_length_m=0.0, wake_length_over_diameter=0.0,
+                   note="no backflow behind the sphere: the flow does not separate")
+    elif len(back) == 0:
+        out.update(wake_length_m=None, note="the wake does not close within 10 diameters")
+    else:
+        i = back[0]
+        xc = x[i] - ux[i] * (x[i + 1] - x[i]) / (ux[i + 1] - ux[i])
+        out.update(wake_closure_x_m=round(float(xc), 4), wake_length_m=round(float(xc - r), 4),
+                   wake_length_over_diameter=round(float((xc - r) / SPHERE_DIAMETER), 4))
+    cd = key_quantity_series(name).get("drag_coefficient")
+    if cd is not None:
+        out["drag_coefficient"] = round(float(cd["y"][-1]), 5)
+    nu = fd.to_float(fd.get(fd.parse((path / "constant/transportProperties").read_text()), "nu"))
+    if nu:
+        out["reynolds_number"] = round(uref * SPHERE_DIAMETER / nu, 3)
+    res = path / "results"
+    res.mkdir(exist_ok=True)
+    np.savetxt(res / "wake_axis_Ux.csv", np.column_stack([x, ux]), delimiter=",",
+               header="x_m,Ux_m_s", comments="", fmt="%.6g")
+    out["axis_csv"] = str(res / "wake_axis_Ux.csv")
+    history.record(name, "compute_reattachment", wake_length_m=out.get("wake_length_m"),
+                   drag_coefficient=out.get("drag_coefficient"))
+    return out
+
+
+_SLICE = """    midPlane
+    {
+        type            surfaces;
+        libs            (sampling);
+        writeControl    writeTime;
+        surfaceFormat   raw;
+        fields          (U);
+        interpolationScheme cellPoint;
+        surfaces
+        {
+            z0 { type cuttingPlane; point (0 0 0); normal (0 0 1); interpolate true; }
+        }
+    }
+"""
+
+
+def sphere_slice(name: str) -> np.ndarray:
+    """Velocity on the plane z = 0 through the sphere: columns x y z Ux Uy Uz."""
+    return _raw(_sample(name, "midPlane", _SLICE, "U") / "U_z0.raw")
+
+
+def plot_sphere(name: str, out_dir: Path, xlim=(-1.5, 4.0), ylim=(-1.5, 1.5)) -> list[str]:
+    """Axial velocity on the mid-plane z = 0, with the outline of the backflow region."""
+    path = case_dir(name)
+    d = sphere_slice(name)
+    uin = fd.parse_uniform(fd.get(fd.parse((path / "0/U").read_text()), "boundaryField/inlet/value"))
+    uref = uin[0] if isinstance(uin, list) and uin[0] else 1.0
+    keep = (d[:, 0] > xlim[0] - 0.5) & (d[:, 0] < xlim[1] + 0.5) & (np.abs(d[:, 1]) < ylim[1] + 0.5)
+    d = d[keep]
+    tri = mtri.Triangulation(d[:, 0], d[:, 1])
+    xc, yc = d[tri.triangles, 0].mean(axis=1), d[tri.triangles, 1].mean(axis=1)
+    tri.set_mask(np.hypot(xc, yc) < SPHERE_DIAMETER / 2)
+    ux = d[:, 3] / uref
+    # backflow is ten times slower than the stream: each arm of the colour map gets its range
+    lo, hi = min(float(np.nanmin(ux)), -0.05), max(float(np.nanmax(ux)), 1.0)
+    fig, ax = plt.subplots(figsize=(6.4, 3.0))
+    ax.grid(False)
+    m = ax.tricontourf(tri, ux, levels=np.concatenate([np.linspace(lo, 0, 9)[:-1],
+                                                       np.linspace(0, hi, 25)]),
+                       cmap=pl.DIVERGING, norm=pl.diverging_norm(lo, hi))
+    ax.tricontour(tri, ux, levels=[0], colors=pl.INK, linewidths=0.8)
+    ax.add_patch(plt.Circle((0, 0), SPHERE_DIAMETER / 2, color="#bdbdbd", zorder=3))
+    ax.set_aspect("equal")
+    ax.set_xlim(*xlim)
+    ax.set_ylim(*ylim)
+    ax.set_xlabel("x (m)")
+    ax.set_ylabel("y (m)")
+    cb = fig.colorbar(m, ax=ax, pad=0.02, fraction=0.03,
+                      ticks=[lo, 0, 0.5, 1.0], format="%.2f")
+    cb.set_label("Ux / U", color=pl.INK2)
+    cb.outline.set_visible(False)
+    ax.set_title("Axial velocity on the mid-plane; black line: Ux = 0", loc="left")
+    return pl.save(fig, out_dir / "velocity_field")
+
+
 def compute_reattachment(name: str) -> dict:
-    """Reattachment length of the recirculation zone behind the step (pitzDaily).
+    """Reattachment length of the recirculation zone behind the step (pitzDaily), or length of
+    the wake behind the sphere (sphere, see sphere_wake).
 
     The point where the wall shear stress along the lower wall changes sign, i.e. where the
     near-wall flow turns from backward to forward again. The whole lower wall downstream of
     the step is searched, including the inclined wall of the contraction (tangential stress)."""
     path = case_dir(name)
-    if load_meta(path).get("template") != "pitzDaily":
-        raise FoamAgentError("compute_reattachment applies to the pitzDaily (backward-facing step) case")
+    template = load_meta(path).get("template")
+    if template == "sphere":
+        return sphere_wake(name)
+    if template != "pitzDaily":
+        raise FoamAgentError("compute_reattachment applies to the pitzDaily (backward-facing "
+                             "step) and sphere cases")
     t = _postprocess(name, need_wall_shear=True)
     try:
         cf = fd.read_boundary_value(path / t / "C", "lowerWall")
@@ -329,6 +471,8 @@ def export_results(name: str, formats=("png", "csv")) -> dict:
             files += plot_cavity(name, out_dir)
         elif template == "damBreak":
             files += plot_dambreak(name, out_dir)
+        elif template == "sphere":
+            files += plot_sphere(name, out_dir)
     if "vtk" in formats:
         proc = docker.run("foamToVTK -latestTime > log.foamToVTK 2>&1; echo RC $?", case=name)
         if "RC 0" not in proc.stdout:

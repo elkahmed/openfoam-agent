@@ -6,10 +6,12 @@ check_convergence() combines four questions:
    runs must reach endTime with a Courant number below the limit.
 3. Conservation: inflow = outflow (open domains), small continuity errors
    (closed domains) or constant water volume (two-phase).
-4. Key quantities (inlet-outlet pressure difference, probe velocity) no longer change.
+4. Key quantities (inlet-outlet pressure difference, probe velocity, drag coefficient) no
+   longer change.
 It also reports the physical plausibility warnings of physics.py (gravity, inflow direction,
-fluid properties, boundary condition roles): they do not change whether the run converged, but turn CONVERGED into
-CONVERGED WITH WARNINGS, so that the agent says whether the setting is intended.
+fluid properties, boundary condition roles): they do not change whether the run converged, but
+turn CONVERGED into CONVERGED WITH WARNINGS, so that the agent says whether the setting is
+intended.
 """
 from __future__ import annotations
 
@@ -274,6 +276,12 @@ def key_quantity_series(name: str) -> dict:
             n = min(len(pin), len(pout))
             out["pressure_difference"] = {"x": pin[:n, 0], "y": pin[:n, 1] - pout[:n, 1],
                                     "label": "pressure difference p_in - p_out", "unit": "m2/s2"}
+    elif template == "sphere":
+        cf = _monitor(path, "forceCoeffs", "coefficient.dat")
+        if cf is not None and len(cf) and cf.ndim == 2 and cf.shape[1] > 1:
+            out["drag_coefficient"] = {"x": cf[:, 0], "y": cf[:, 1],
+                                       "label": "drag coefficient Cd of the sphere", "unit": "-"}
+    if template in ("pitzDaily", "sphere"):
         qin = _monitor(path, "flowRateInlet", "surfaceFieldValue.dat")
         qout = _monitor(path, "flowRateOutlet", "surfaceFieldValue.dat")
         if qin is not None and qout is not None and len(qin) and len(qout):
@@ -281,7 +289,7 @@ def key_quantity_series(name: str) -> dict:
             out["mass_imbalance_pct"] = {"x": qin[:n, 0],
                                          "y": 100 * np.abs(qin[:n, 1] + qout[:n, 1]) / np.abs(qin[:n, 1]),
                                          "label": "mass imbalance", "unit": "%"}
-    elif template == "cavity":
+    if template == "cavity":
         t, v = read_probes(path, "U")
         if t is not None and len(t):
             out["probe_speed_centre"] = {"x": t, "y": np.linalg.norm(v[:, 0, :], axis=1),
@@ -303,7 +311,8 @@ def check_key_quantities(name: str) -> dict:
         return {"case": name, "applicable": False,
                 "reason": "the dam break is unsteady by nature: no steady quantity is expected; "
                           "the water volume conservation is checked by check_mass_balance"}
-    key = {"pitzDaily": "pressure_difference", "cavity": "probe_speed_centre"}.get(template)
+    key = {"pitzDaily": "pressure_difference", "cavity": "probe_speed_centre",
+           "sphere": "drag_coefficient"}.get(template)
     if key is None:
         return {"case": name, "applicable": False, "reason": "no key quantity defined for this case"}
     if key not in series:

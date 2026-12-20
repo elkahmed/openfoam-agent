@@ -1,0 +1,48 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Monitors added by openfoam_agent. They are written at every iteration or
+  time step and read by the automatic checks (key quantities, mass balance).
+\*---------------------------------------------------------------------------*/
+forceCoeffs
+{
+    type            forceCoeffs;
+    libs            (forces);
+    patches         (sphere);
+    rho             rhoInf;
+    rhoInf          1;
+    CofR            (0 0 0);
+    liftDir         (0 1 0);
+    dragDir         (1 0 0);
+    pitchAxis       (0 0 1);
+    magUInf         1;
+    lRef            1;
+    Aref            0.785398163;
+    log             false;
+    writeControl    timeStep;
+    writeInterval   1;
+}
+flowRateInlet
+{
+    type            surfaceFieldValue;
+    libs            (fieldFunctionObjects);
+    regionType      patch;
+    name            inlet;
+    operation       sum;
+    fields          (phi);
+    writeFields     false;
+    log             false;
+    writeControl    timeStep;
+    writeInterval   1;
+}
+flowRateOutlet
+{
+    type            surfaceFieldValue;
+    libs            (fieldFunctionObjects);
+    regionType      patch;
+    name            outlet;
+    operation       sum;
+    fields          (phi);
+    writeFields     false;
+    log             false;
+    writeControl    timeStep;
+    writeInterval   1;
+}

@@ -1,8 +1,9 @@
 """Case templates: which tutorial to start from, what the agent may change, and
 the monitors that the automatic checks read.
 
-Each template is an OpenFOAM v2406 tutorial plus a few changes made when the
-case is created (see `setup`):
+Each template is an OpenFOAM v2406 tutorial (or, for the sphere, a case written here by
+`build`, since no tutorial has this geometry) plus a few changes made when the case is
+created (see `setup`):
 - function objects in system/monitors, written at every iteration/time step,
   so that convergence of the key quantities can be checked afterwards;
 - pitzDaily: the inlet k, epsilon and omega are computed from the inlet
@@ -64,7 +65,7 @@ class Parameter:
 @dataclass
 class Template:
     name: str
-    tutorial: str
+    tutorial: str | None
     solver: str
     description: str
     physics: str
@@ -82,6 +83,8 @@ class Template:
     #: points into the domain along this direction) and "boundaries" ({file: {patch: role}}:
     #: the role of each boundary condition of the velocity and pressure, see physics.ROLES)
     reference: dict = field(default_factory=dict)
+    #: writes the base case into a folder, for a template that is not a tutorial
+    build: Callable[[Path], None] | None = None
 
     def describe(self) -> dict:
         return {"name": self.name, "solver": self.solver, "description": self.description,
@@ -510,7 +513,298 @@ DAMBREAK = Template(
 )
 
 
-TEMPLATES = {t.name: t for t in (PITZ, CAVITY, DAMBREAK)}
+# --- sphere ----------------------------------------------------------------------
+
+SPHERE_DIAMETER = 1.0  # m
+SPHERE_AREA = math.pi * SPHERE_DIAMETER ** 2 / 4  # frontal area, m2
+_FOAM = "FoamFile {{ version 2.0; format ascii; class {cls}; object {obj}; }}\n"
+
+
+def _sphere_snappy(level: int) -> str:
+    return _FOAM.format(cls="dictionary", obj="snappyHexMeshDict") + f"""
+castellatedMesh true;
+snap            true;
+addLayers       true;
+
+geometry
+{{
+    sphere      {{ type searchableSphere; centre (0 0 0); radius {SPHERE_DIAMETER / 2:g}; }}
+    nearSphere  {{ type searchableSphere; centre (0 0 0); radius {SPHERE_DIAMETER:g}; }}
+    wake        {{ type searchableBox; min (0 -0.8 -0.8); max (3 0.8 0.8); }}
+}}
+
+castellatedMeshControls
+{{
+    maxLocalCells       4000000;
+    maxGlobalCells      8000000;
+    minRefinementCells  10;
+    maxLoadUnbalance    0.1;
+    nCellsBetweenLevels 3;
+    features            ();
+    refinementSurfaces
+    {{
+        sphere {{ level ({level} {level}); patchInfo {{ type wall; }} }}
+    }}
+    resolveFeatureAngle 30;
+    refinementRegions
+    {{
+        nearSphere {{ mode inside; levels ((1e15 {max(level - 1, 0)})); }}
+        wake       {{ mode inside; levels ((1e15 {max(level - 2, 0)})); }}
+    }}
+    locationInMesh (-3.013 0.0127 0.0171);
+    allowFreeStandingZoneFaces true;
+}}
+
+snapControls
+{{
+    nSmoothPatch 3; tolerance 2.0; nSolveIter 50; nRelaxIter 5;
+    nFeatureSnapIter 10; implicitFeatureSnap false; explicitFeatureSnap false;
+}}
+
+addLayersControls
+{{
+    relativeSizes true;
+    layers {{ sphere {{ nSurfaceLayers 3; }} }}
+    expansionRatio 1.2; finalLayerThickness 0.5; minThickness 0.1; nGrow 0;
+    featureAngle 60; slipFeatureAngle 30; nRelaxIter 3; nSmoothSurfaceNormals 1;
+    nSmoothNormals 3; nSmoothThickness 10; maxFaceThicknessRatio 0.5;
+    maxThicknessToMedialRatio 0.3; minMedialAxisAngle 90; nBufferCellsNoExtrude 0;
+    nLayerIter 50;
+}}
+
+meshQualityControls
+{{
+    #includeEtc "caseDicts/meshQualityDict"
+    nSmoothScale 4;
+    errorReduction 0.75;
+}}
+
+writeFlags ();
+mergeTolerance 1e-6;
+"""
+
+
+def _sphere_build(dest: Path) -> None:
+    """The base case: a sphere of diameter 1 m at the origin, in a 20 m x 10 m x 10 m box
+    (5 m upstream, 15 m downstream); U = 1 m/s, nu = 0.01 m2/s (Re = 100)."""
+    files = {
+        "system/blockMeshDict": _FOAM.format(cls="dictionary", obj="blockMeshDict") + """
+scale 1;
+// background mesh of snappyHexMesh: cells of 0.5 m (half a diameter)
+vertices ( (-5 -5 -5) (15 -5 -5) (15 5 -5) (-5 5 -5) (-5 -5 5) (15 -5 5) (15 5 5) (-5 5 5) );
+blocks ( hex (0 1 2 3 4 5 6 7) (40 20 20) simpleGrading (1 1 1) );
+edges ();
+boundary
+(
+    inlet  { type patch; faces ((0 4 7 3)); }
+    outlet { type patch; faces ((1 2 6 5)); }
+    sides  { type symmetry; faces ((0 1 5 4) (3 7 6 2) (0 3 2 1) (4 5 6 7)); }
+);
+""",
+        "system/snappyHexMeshDict": _sphere_snappy(4),
+        "system/controlDict": _FOAM.format(cls="dictionary", obj="controlDict") + """
+application     simpleFoam;
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         2000;
+deltaT          1;
+writeControl    timeStep;
+writeInterval   2000;
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  8;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable true;
+""",
+        "system/fvSchemes": _FOAM.format(cls="dictionary", obj="fvSchemes") + """
+ddtSchemes      { default steadyState; }
+gradSchemes     { default Gauss linear; grad(U) cellLimited Gauss linear 1; }
+divSchemes
+{
+    default         none;
+    div(phi,U)      bounded Gauss linearUpwind grad(U);
+    div((nuEff*dev2(T(grad(U))))) Gauss linear;
+}
+laplacianSchemes { default Gauss linear limited corrected 0.33; }
+interpolationSchemes { default linear; }
+snGradSchemes   { default limited corrected 0.33; }
+wallDist        { method meshWave; }
+""",
+        "system/fvSolution": _FOAM.format(cls="dictionary", obj="fvSolution") + """
+solvers
+{
+    p { solver GAMG; smoother GaussSeidel; tolerance 1e-7; relTol 0.05; }
+    U { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol 0.1; }
+}
+SIMPLE
+{
+    nNonOrthogonalCorrectors 1;
+    consistent      yes;
+    residualControl { p 1e-05; U 1e-06; }
+}
+relaxationFactors { equations { U 0.9; } }
+""",
+        "constant/transportProperties": _FOAM.format(cls="dictionary", obj="transportProperties")
+        + "\ntransportModel  Newtonian;\nnu              0.01;\n",
+        "constant/turbulenceProperties": _FOAM.format(cls="dictionary", obj="turbulenceProperties")
+        + "\nsimulationType  laminar;\n",
+        "0/U": _FOAM.format(cls="volVectorField", obj="U") + """
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (1 0 0);
+boundaryField
+{
+    inlet  { type fixedValue; value uniform (1 0 0); }
+    outlet { type inletOutlet; inletValue uniform (0 0 0); value uniform (1 0 0); }
+    sides  { type symmetry; }
+    sphere { type noSlip; }
+}
+""",
+        "0/p": _FOAM.format(cls="volScalarField", obj="p") + """
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{
+    inlet  { type zeroGradient; }
+    outlet { type fixedValue; value uniform 0; }
+    sides  { type symmetry; }
+    sphere { type zeroGradient; }
+}
+""",
+    }
+    for rel, text in files.items():
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        (dest / rel).write_text(text)
+
+
+def _sphere_force_coeffs(u: float) -> str:
+    return f"""forceCoeffs
+{{
+    type            forceCoeffs;
+    libs            (forces);
+    patches         (sphere);
+    rho             rhoInf;
+    rhoInf          1;
+    CofR            (0 0 0);
+    liftDir         (0 1 0);
+    dragDir         (1 0 0);
+    pitchAxis       (0 0 1);
+    magUInf         {u:g};
+    lRef            {SPHERE_DIAMETER:g};
+    Aref            {SPHERE_AREA:.9g};
+    log             false;
+    writeControl    timeStep;
+    writeInterval   1;
+}}
+"""
+
+
+def _sphere_setup(case: Path) -> None:
+    (case / "system/monitors").write_text(
+        _HEADER + _sphere_force_coeffs(1.0)
+        + _surface("flowRateInlet", "inlet", "sum", "phi")
+        + _surface("flowRateOutlet", "outlet", "sum", "phi"))
+    _monitor_include(case)
+
+
+def _sphere_apply(case: Path, name: str, value) -> list[dict]:
+    if name == "inlet_velocity":
+        u = f"uniform ({value:g} 0 0)"
+        return [_set(case, "0/U", "boundaryField/inlet/value", u),
+                _set(case, "0/U", "boundaryField/outlet/value", u),
+                _set(case, "0/U", "internalField", u),
+                _set(case, "system/monitors", "forceCoeffs/magUInf", f"{value:g}")]
+    if name == "nu":
+        return [_set(case, "constant/transportProperties", "nu", f"{value:g}")]
+    if name == "surface_level":
+        rel, lv = "system/snappyHexMeshDict", int(value)
+        base = "castellatedMeshControls/refinement"
+        return [_set(case, rel, f"{base}Surfaces/sphere/level", f"({lv} {lv})"),
+                _set(case, rel, f"{base}Regions/nearSphere/levels", f"((1e15 {max(lv - 1, 0)}))"),
+                _set(case, rel, f"{base}Regions/wake/levels", f"((1e15 {max(lv - 2, 0)}))")]
+    if name == "max_iterations":
+        return [_set(case, "system/controlDict", "endTime", str(int(value))),
+                _set(case, "system/controlDict", "writeInterval", str(int(value)))]
+    if name == "residual_tolerance":
+        rel = "system/fvSolution"
+        return [_set(case, rel, "SIMPLE/residualControl/p", f"{10 * value:g}"),
+                _set(case, rel, "SIMPLE/residualControl/U", f"{value:g}")]
+    if name == "relaxation_factor":
+        return [_set(case, "system/fvSolution", "relaxationFactors/equations/U", f"{value:g}")]
+    raise FoamAgentError(f"unknown parameter {name}")
+
+
+def _sphere_read(case: Path) -> dict:
+    u = fd.parse_uniform(_get(case, "0/U", "boundaryField/inlet/value"))
+    level = _get(case, "system/snappyHexMeshDict",
+                 "castellatedMeshControls/refinementSurfaces/sphere/level")
+    m = re.match(r"\(\s*(\d+)", level) if isinstance(level, str) else None
+    return {
+        "inlet_velocity": u[0] if isinstance(u, list) else None,
+        "nu": fd.to_float(_get(case, "constant/transportProperties", "nu")),
+        "surface_level": int(m.group(1)) if m else None,
+        "max_iterations": fd.to_float(_get(case, "system/controlDict", "endTime")),
+        "residual_tolerance": fd.to_float(_get(case, "system/fvSolution", "SIMPLE/residualControl/U")),
+        "relaxation_factor": fd.to_float(_get(case, "system/fvSolution", "relaxationFactors/equations/U")),
+    }
+
+
+def _sphere_derived(p: dict) -> dict:
+    out = {}
+    u, nu, level = p.get("inlet_velocity"), p.get("nu"), p.get("surface_level")
+    if u and nu:
+        out["reynolds_number"] = round(u * SPHERE_DIAMETER / nu, 3)
+    if level is not None:
+        out["surface_cell_size_m"] = SPHERE_DIAMETER / 2 ** (level + 1)
+    return out
+
+
+SPHERE = Template(
+    name="sphere",
+    tutorial=None,
+    solver="simpleFoam",
+    description="3D sphere of diameter 1 m at the origin, in a uniform stream along x: box from "
+                "x = -5 m to 15 m, y and z from -5 m to 5 m. The mesh is made by snappyHexMesh "
+                "from a background blockMesh (cells of 0.5 m), refined at the sphere and in its "
+                "wake, with 3 cell layers on the sphere. Patches: inlet, outlet, sides "
+                "(symmetry), sphere (wall). The forceCoeffs monitor writes the drag coefficient "
+                "Cd (reference area: the frontal area pi D^2 / 4).",
+    physics="steady, incompressible, laminar, 3D",
+    equations="continuity + steady Navier-Stokes (SIMPLEC), no turbulence model",
+    validation="Clift, Grace & Weber (1978), Bubbles, Drops and Particles: standard drag curve "
+               "of a sphere; Taneda (1956): length of the steady wake",
+    parameters={
+        "inlet_velocity": Parameter("inlet_velocity", "m/s", "uniform inlet velocity (x direction)",
+                                    1.0, float, min=1e-3, max=100),
+        "nu": Parameter("nu", "m2/s", "kinematic viscosity", 0.01, float, min=1e-7, max=10),
+        "surface_level": Parameter("surface_level", "-", "snappyHexMesh refinement level at the "
+                                   "sphere: cells of D / 2^(level+1) at its surface (3: about "
+                                   "26 000 cells, 4: 59 000, 5: 250 000)", 4, int, min=1, max=6),
+        "max_iterations": Parameter("max_iterations", "-", "maximum SIMPLE iterations (endTime)",
+                                    2000, int, min=10, max=100000),
+        "residual_tolerance": Parameter("residual_tolerance", "-", "SIMPLE stops when the initial "
+                                        "residual of U falls below this value (p: 10 times this "
+                                        "value)", 1e-6, float, min=1e-9, max=1e-1),
+        "relaxation_factor": Parameter("relaxation_factor", "-", "under-relaxation factor of U "
+                                       "(SIMPLEC)", 0.9, float, min=0.1, max=1.0),
+    },
+    monitors="forceCoeffs (drag coefficient Cd of the sphere), flowRateInlet, flowRateOutlet "
+             "(sum phi)",
+    setup=_sphere_setup, apply=_sphere_apply, read=_sphere_read, derived=_sphere_derived,
+    preprocess=["blockMesh", "snappyHexMesh -overwrite"],
+    reference={"inflow": {"patch": "inlet", "direction": (1.0, 0.0, 0.0)},
+               "boundaries": {
+                   "0/U": {"inlet": "imposed", "outlet": "outflow", "sides": "slip",
+                           "sphere": "wall"},
+                   "0/p": {"inlet": "gradient", "outlet": "fixed", "sides": "gradient",
+                           "sphere": "gradient"}}},
+    build=_sphere_build,
+)
+
+
+TEMPLATES = {t.name: t for t in (PITZ, CAVITY, DAMBREAK, SPHERE)}
 
 
 def get_template(name: str) -> Template:

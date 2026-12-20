@@ -23,7 +23,7 @@ track B of the brief: an existing agent, plus what we built for it:
   these cases, checked against reference data;
 - a **benchmark** (`benchmark/`): 14 tasks on the brief's three levels and the three cases, an
   automatic grader and a scripted "oracle" solution that validates the tasks and the grader;
-- the three **OpenFOAM cases** ready to run without the agent (`cases/`).
+- the four **OpenFOAM cases** ready to run without the agent (`cases/`).
 
 With the MCP server and Skill, Claude Code (Haiku 5.5) fully solves 40 of 42 benchmark runs
 against 12 of 42 without them, and never claims a convergence that is not there (27 of 42
@@ -101,18 +101,22 @@ the run history shows. In the experiment, run before the limit existed, the 83 r
 the MCP server ran 112 cases. None was run more than 3 times in a row without a converged
 result, and 9 converged on the third run: the limit would have stopped none of them.
 
-Three case templates, all copied from the OpenFOAM v2406 tutorials:
+Four case templates: three copied from the OpenFOAM v2406 tutorials, and a 3D sphere written
+from scratch (no tutorial has this geometry):
 
 | Template | Solver | Physics | Parameters |
 |---|---|---|---|
 | `pitzDaily` | simpleFoam (SIMPLE) | steady, incompressible, turbulent (RANS): backward-facing step | inlet velocity, turbulence model (kEpsilon, realizableKE, RNGkEpsilon, kOmegaSST, kOmega), nu, mesh refinement, inlet turbulence, residual tolerance, relaxation factor, max iterations |
 | `cavity` | icoFoam (PISO) | transient, incompressible, laminar: lid-driven cavity | lid velocity, nu, end time, time step, write interval, cells per direction |
 | `damBreak` | interFoam (PIMPLE, VOF) | transient, two-phase (water/air): collapsing water column | end time, max Courant number, mesh refinement |
+| `sphere` | simpleFoam (SIMPLEC) | steady, incompressible, laminar, 3D: flow past a sphere, mesh by snappyHexMesh | inlet velocity, nu, surface refinement level, residual tolerance, relaxation factor, max iterations |
 
 The equations: pitzDaily solves the steady Reynolds-averaged Navier-Stokes equations
 (continuity and momentum) with a two-equation turbulence model; cavity solves the unsteady
-laminar Navier-Stokes equations; damBreak adds the transport of the water volume fraction.
-There is no energy equation in any template.
+laminar Navier-Stokes equations; damBreak adds the transport of the water volume fraction;
+the sphere solves the steady laminar Navier-Stokes equations in 3D, on a mesh that
+snappyHexMesh cuts around the sphere, and reports its drag coefficient and the length of its
+wake. There is no energy equation in any template.
 
 ## When is a result converged?
 
@@ -127,7 +131,8 @@ verdicts from four groups of checks:
    below 1e-5 at the end of the run (closed cavity); water balance within 0.1 %, counting the
    water that leaves through the open top (damBreak).
 4. **Key quantity stable**: relative change of at most 1 % over the last 10 % of the run
-   (pitzDaily: inlet-outlet pressure difference; cavity: velocity at the centre).
+   (pitzDaily: inlet-outlet pressure difference; cavity: velocity at the centre; sphere: drag
+   coefficient).
 
 | Verdict | Meaning |
 |---|---|
@@ -140,7 +145,11 @@ and `check_convergence` also compare the physical settings of the case with thos
 template:
 - the direction of gravity, within 45°, and its magnitude, within 5 %;
 - the inlet velocity, which must point into the domain;
-- the viscosities and densities, which must be positive, with the water denser than the air.
+- the viscosities and densities, which must be positive, with the water denser than the air;
+- the role of the condition on each patch: a wall must stop the flow (no slip), an inlet must
+  impose a velocity, an outlet must let the flow out, and the pressure must be fixed where the
+  template fixes it. A wall made slip, for instance, is flagged with what it changes ("the wall
+  no longer slows the flow, so there is no boundary layer").
 
 A difference gives a warning, not a failure: CONVERGED becomes CONVERGED WITH WARNINGS, and the
 agent must say whether the setting is intended. This check came after the experiment. It flags
@@ -351,7 +360,7 @@ See [docs/test_report.md](docs/test_report.md).
 openfoam_agent/     tool layer and MCP server
   server.py           MCP server: the 20 tools
   case.py             create, inspect, configure, edit cases
-  templates.py        the three templates and their parameters
+  templates.py        the four templates and their parameters
   foamdict.py         OpenFOAM dictionary parser and writer
   run.py, docker.py   mesh and solver runs in Docker
   logs.py, checks.py  log parsing and the convergence checks
@@ -359,7 +368,7 @@ openfoam_agent/     tool layer and MCP server
   post.py, report.py  post-processing, figures, report.md
   history.py          run history per case
 .claude/skills/openfoam-cfd/SKILL.md    the Skill
-cases/              the three cases, ready to run (Allrun, Allclean)
+cases/              the four cases, ready to run (Allrun, Allclean)
 studies/            CFD studies, figures and tables for the report
 validation/         Ghia et al. (1982) reference data
 benchmark/          tasks, workspaces, agent runner, grader, oracle, summary
@@ -372,7 +381,7 @@ prototype/          first tool layer (November 2026), kept for the record
 
 ## Reproducibility
 
-- OpenFOAM: Docker image `opencfd/openfoam-default:2406` (OpenFOAM v2406, ESI). The three
+- OpenFOAM: Docker image `opencfd/openfoam-default:2406` (OpenFOAM v2406, ESI). The four
   cases in `cases/` run with it without the agent (`./Allrun`, see
   [cases/README.md](cases/README.md)).
 - Python dependencies pinned in `requirements.txt` (mcp 2.4.0, numpy, matplotlib, pytest).

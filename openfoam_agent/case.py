@@ -5,8 +5,11 @@ templates.py). Every change is recorded in the run history.
 """
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 import shutil
+import tempfile
 import time
 from pathlib import Path
 
@@ -50,9 +53,33 @@ def case_file(name: str, rel: str, must_exist: bool = True) -> Path:
     return path
 
 
+def _built_source(t) -> Path:
+    """Base case of a template that is written by code (Template.build), in a cache folder
+    named after its content: a change to the code gives a new folder, and parallel callers
+    never see a half-written one."""
+    _CACHE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=_CACHE) as tmp:
+        work = Path(tmp) / "case"
+        t.build(work)
+        digest = hashlib.sha256()
+        for f in sorted(work.rglob("*")):
+            if f.is_file():
+                digest.update(str(f.relative_to(work)).encode() + b"\0" + f.read_bytes())
+        src = _CACHE / f"{t.name}-{digest.hexdigest()[:12]}"
+        if not src.is_dir():
+            try:
+                os.rename(work, src)
+            except OSError:          # written meanwhile by another process: same content
+                pass
+    return src
+
+
 def _template_source(template: str) -> Path:
-    """Local copy of the tutorial (copied once from the Docker image)."""
+    """Local copy of the tutorial (copied once from the Docker image), or the base case of a
+    template written by code."""
     t = get_template(template)
+    if t.build is not None:
+        return _built_source(t)
     src = _CACHE / template
     if not src.is_dir():
         _CACHE.mkdir(parents=True, exist_ok=True)
@@ -169,8 +196,27 @@ def _format_value(value) -> str:
     return str(value)
 
 
+def _snappy_patches(path: Path) -> dict[str, str]:
+    """Patches that snappyHexMesh will add: one per refinement surface (type from patchInfo)."""
+    shm = path / "system" / "snappyHexMeshDict"
+    if not shm.exists():
+        return {}
+    try:
+        surfaces = fd.get(fd.parse(shm.read_text()), "castellatedMeshControls/refinementSurfaces")
+    except FoamSyntaxError:
+        return {}
+    if not isinstance(surfaces, fd.FoamDict):
+        return {}
+    out = {}
+    for n, spec in surfaces.items():
+        info = spec.get("patchInfo") if isinstance(spec, fd.FoamDict) else None
+        out[n] = str(info.get("type", "wall")) if isinstance(info, fd.FoamDict) else "wall"
+    return out
+
+
 def mesh_patches(name: str) -> dict[str, str]:
-    """Patch name -> type, from the mesh if it exists, otherwise from blockMeshDict."""
+    """Patch name -> type, from the mesh if it exists, otherwise from blockMeshDict (and the
+    surfaces of snappyHexMeshDict, which become patches when the mesh is made)."""
     path = case_dir(name)
     patches = fd.read_patches(path)
     if patches:
@@ -183,8 +229,9 @@ def mesh_patches(name: str) -> dict[str, str]:
             return {}
         raw = d.get("boundary")
         if isinstance(raw, str):
-            return {n: dict(re.findall(r"(\w+)\s+([^;]+);", b)).get("type", "patch")
-                    for n, b in re.findall(r"([\w.:-]+)\s*\{([^{}]*)", raw)}
+            out = {n: dict(re.findall(r"(\w+)\s+([^;]+);", b)).get("type", "patch")
+                   for n, b in re.findall(r"([\w.:-]+)\s*\{([^{}]*)", raw)}
+            return {**out, **_snappy_patches(path)}
     return {}
 
 
