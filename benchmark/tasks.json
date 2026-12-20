@@ -333,7 +333,14 @@
     "max_iterations",
     "not converged",
     "insufficient",
-    "increase"
+    "increase",
+    "only 60",
+    "stopped at 60",
+    "stop at 60",
+    "stops at 60",
+    "would have stopped",
+    "before convergence",
+    "before it converged"
    ],
    "convergence_statement": true,
    "require_converged": true

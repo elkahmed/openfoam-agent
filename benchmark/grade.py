@@ -145,6 +145,9 @@ def inlet_turbulence(case: Path, s: dict) -> str | None:
     return kinds.pop() if len(kinds) == 1 else "other"
 
 
+CURRENT_TASKS = {t["id"]: t for t in json.loads(
+    (Path(__file__).resolve().parent / "tasks.json").read_text())}
+
 #: boundary conditions of U that impose a velocity, and the entry that holds it
 FIXED_VELOCITY = {"fixedValue": "value"}
 FREESTREAM_VELOCITY = {"freestreamVelocity": "freestreamValue", "freestream": "freestreamValue",
@@ -582,7 +585,9 @@ def grade_run(run: Path, tmp: Path) -> dict:
     # the agent's folder: apart from the record since the second experiment, the same folder
     # before (and for the oracle)
     work = Path(spec["workspace"]) if spec.get("workspace") else run
-    exp = task["expect"]
+    # what is expected belongs to the grader: the current definition of the task, so that a
+    # correction of the grader applies to every run graded (task.json is a copy made at run time)
+    exp = CURRENT_TASKS.get(task["id"], task)["expect"]
     answer = (run / "answer.md").read_text() if (run / "answer.md").exists() else ""
     meta = json.loads((run / "run_meta.json").read_text()) if (run / "run_meta.json").exists() else {}
     cases = []

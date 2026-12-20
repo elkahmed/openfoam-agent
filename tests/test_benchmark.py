@@ -176,3 +176,18 @@ def test_codex_transcript_stats(tmp_path):
     s = transcript_stats(tmp_path / "t.jsonl")
     assert s["tool_calls"] == 4 and s["mcp_tool_calls"] == 2 and s["solver_runs"] == 2
     assert s["tool_errors"] == 1 and s["inspections_with_plausibility_warning"] == 1
+
+
+@pytest.mark.parametrize("answer, named", [
+    ("The prepared case would have stopped at 60 iterations with loose tolerances.", True),
+    ("The template had only 60 iterations and loose residual limits.", True),
+    ("The 60-iteration default would have stopped the run long before convergence.", True),
+    ("Max iterations raised from 60 to 2000.", False),        # the fix, not the cause
+    ("The solver finished (60 iterations): converged.", False),   # the naive control
+])
+def test_short_run_root_cause(answer, named):
+    """L3-short: the cause counts as named when the answer says the run was too short, in any
+    of the ways agents put it, but not when it only gives the fix or the iteration count."""
+    from benchmark.workspace import get_task
+    keys = get_task("L3-short")["expect"]["root_cause"]
+    assert any(k.lower() in answer.lower() for k in keys) == named
