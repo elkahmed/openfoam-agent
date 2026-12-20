@@ -1,7 +1,7 @@
 # Test report
 
 What was tested, how, and the results. Four levels: the code (automated tests), the
-convergence checks (on the 24 study runs), the CFD results (against reference data) and the
+convergence checks (on the 32 study runs), the CFD results (against reference data) and the
 benchmark itself (scripted oracle and naive control). The agent experiment comes last.
 
 ## 1. Environment
@@ -16,22 +16,26 @@ benchmark itself (scripted oracle and naive control). The agent experiment comes
 
 ## 2. Automated tests
 
-`make test` (pytest): **74 passed in 37.5 s** (2026-12-20). The 8 Docker tests are skipped
-automatically when Docker is not running (`make test-fast`: 66 tests, 2 s). The 22 tests added
-after the experiment (section 8) are in `test_physics.py`, `test_retry_limit.py`,
-`test_cases.py` and the last test of `test_integration.py`.
+`make test` (pytest): **96 tests** (2026-12-20). The 9 Docker tests are skipped
+automatically when Docker is not running (`make test-fast`: 87 tests, 4 s). The 22 tests added
+after the first experiment for the retry limit, the plausibility check and `cases/` (section 8)
+are in `test_physics.py`, `test_retry_limit.py`, `test_cases.py` and the last test of
+`test_integration.py`; the 22 added with the sphere, the check of the boundary-condition roles
+and the isolation of the workspace are in `test_sphere.py`, `test_physics.py`,
+`test_templates.py` and `test_benchmark.py`.
 
 | File | Tests | What is verified |
 |---|---:|---|
 | `test_foamdict.py` | 10 | OpenFOAM dictionary parser and writer: nested dictionaries, regular-expression keys (quoted or not), a change touches only the value, missing entries are inserted, a boundary condition is replaced, entries are removed, syntax errors are reported with their line |
 | `test_logs.py` | 4 | log parser on a converged simpleFoam log, a crashed log, a fatal error, a checkMesh log |
-| `test_templates.py` | 8 | the three templates; out-of-range or wrong-type values are rejected with a message; derived Reynolds number and inlet turbulence |
+| `test_templates.py` | 9 | the four templates; out-of-range or wrong-type values are rejected with a message; derived Reynolds number and inlet turbulence; for the sphere, the Reynolds number and the cell size at the wall |
 | `test_server.py` | 2 | MCP server through an in-process client: the 20 tools are listed with descriptions; tool errors reach the client with their message (not "Error executing tool") |
 | `test_studies_and_grader.py` | 9 | grid convergence index (recovers order 2 and the exact value on a manufactured sequence; refuses divergent sequences); the grader's reading of the final answer (convergence line, wording, reported values in h, m or mm) |
-| `test_benchmark.py` | 13 | benchmark harness: the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`) |
-| `test_physics.py` | 16 | plausibility of the physical settings against the template: gravity (reversed, sideways, the Moon's magnitude, zero, small deviations accepted), inlet velocity (reversed, along the patch, zero), fluid properties (swapped densities, negative values, with or without dimensions); the L3-dambreak fault is flagged; unreadable files and unknown templates do not fail |
+| `test_benchmark.py` | 16 | benchmark harness: the agent's workspace holds neither the task nor its name (every level-3 task); the sphere tasks and the grader's recognition of a sphere case; the counts of refused runs and plausibility warnings from the run history and the transcript; the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`) |
+| `test_physics.py` | 29 | plausibility of the physical settings against the template: gravity (reversed, sideways, the Moon's magnitude, zero, small deviations accepted), inlet velocity (reversed, along the patch, zero), fluid properties (swapped densities, negative values, with or without dimensions); the role of the condition on each patch (a wall made slip, an outlet that imposes a velocity, an inlet that imposes nothing, a lid that stops); the four ready-to-run cases get no warning; the L3-dambreak fault is flagged; unreadable files and unknown templates do not fail |
 | `test_retry_limit.py` | 3 | runs counted since the case was created or its last converged verdict; the fourth run without a converged result is refused and recorded; a converged run resets the count; through the MCP client, `run_solver` has no argument to lift the limit and its description gives it |
 | `test_cases.py` | 2 | `cases/` matches what `create_case` writes today (Docker), and the pattern of the files that `./Allrun` writes |
+| `test_sphere.py` | 5 | the sphere case is written by code and its patch names are known before the mesh exists; a sphere made slip is flagged; the cached template is rebuilt when the code changes; end to end (Docker): snappyHexMesh, checkMesh, simpleFoam, verdict CONVERGED and Cd within 5 % of the standard curve |
 | `test_integration.py` (Docker) | 7 | end-to-end runs: cavity (mesh, solve, checks, figures); pitzDaily at 10 m/s (verdict CONVERGED, x_r / h within 2 % of 7.02, field figures, report); wrong patch name found before running; missing 0/epsilon found and restored; unknown case and out-of-range parameter; damBreak water balance with the water that leaves through the top; damBreak with reversed gravity (converged, with the gravity warning) |
 
 Slowest tests: pitzDaily end-to-end 19.9 s, damBreak 7.0 s, cavity 4.6 s, damBreak with
@@ -39,8 +43,9 @@ reversed gravity 2.8 s.
 
 ## 3. The convergence checks on the study runs
 
-`check_convergence` was applied to the 24 runs of the studies (`results/studies/*.json`):
-11 CONVERGED, 9 CONVERGED WITH WARNINGS, 4 NOT CONVERGED. Each verdict was compared with
+`check_convergence` was applied to the 32 runs of the studies (`results/studies/*.json`):
+18 CONVERGED, 10 CONVERGED WITH WARNINGS, 4 NOT CONVERGED (the 8 sphere runs are in the last
+two rows). Each verdict was compared with
 what the run actually shows, by running longer or with tighter settings:
 
 | Runs | Verdict | Is it right? |
@@ -50,6 +55,8 @@ what the run actually shows, by running longer or with tighter settings:
 | pitzDaily 5 m/s, relaxation 0.5 | NOT CONVERGED: residuals below the tolerance at iteration 2014, but the pressure difference still drifts by 5.9 % | yes: the residual check alone would have accepted it |
 | 1e-5 tolerance, SST, RNG, 7.5 m/s, 5 m/s with relaxation 0.7, meshes x0.5, x1.41, x2 | CONVERGED WITH WARNINGS: residuals on a plateau above the tolerance (Uy, p, omega), at least 2 orders of magnitude below their start | yes: the key quantity changes by less than 0.3 % over the last 10 % of the iterations (limit 1 %); where a tighter run exists (1e-5 vs 1e-4), the results differ by less than 0.3 % |
 | other pitzDaily runs, 4 cavity runs, damBreak | CONVERGED | yes |
+| sphere, 4 meshes at Re = 100 and Re = 20 to 150 on the finest | CONVERGED | yes: Cd changes by 0.17 % from the 59k to the 251k mesh, and is within 1.5 % of the standard curve |
+| sphere, Re = 200 on the finest mesh | CONVERGED WITH WARNINGS: the velocity residuals stall at 2.5e-6 (tolerance 1e-6) after 2000 iterations | yes: Cd no longer changes, and it is 0.7 % from the standard curve |
 
 Before the third verdict was introduced, the 9 runs of the fourth row were all judged NOT
 CONVERGED (see the development log).
@@ -61,6 +68,7 @@ CONVERGED (see the development log).
 | Lid-driven cavity, Re = 100, meshes 20 x 20 to 128 x 128 | Ghia, Ghia & Shin (1982), Tables I and II (15 interior points each) | largest difference 1.3 % of the lid velocity on every mesh; RMS difference at most 0.5 % from 40 x 40 on ([table](../results/tables/cavity_validation.md), [figure](../results/figures/cavity_ghia.png)) |
 | damBreak (tutorial) | conservation of the water | balance error 0.0003 %, counting the 2.16 % of the water that leaves through the open top ([table](../results/tables/dambreak.md)) |
 | pitzDaily mesh study (3 093 to 48 900 cells) | mesh independence | x_r / h varies by 1.2 %; C_p changes by 36 %: not mesh-independent, with the first-cell y+ falling from 31 to 5 ([table](../results/tables/mesh_study.md)) |
+| Sphere, Re = 100, surface levels 2 to 5 (19k to 251k cells), then Re = 20 to 200 | standard drag curve of Clift, Grace & Weber (1978) | Cd 1.101 on the finest mesh (+1.3 %), extrapolated 1.100, GCI 0.11 %; from Re = 20 to 200, +0.7 to +1.5 % ([mesh](../results/tables/sphere_mesh.md), [Reynolds number](../results/tables/sphere_re.md)) |
 | pitzDaily reattachment length, 4 turbulence models at 10 m/s | Pitz & Daily (1983), experiment: 7 step heights at Re_h = 22 100, quoted to the nearest step height by Cannon et al. (2001) ([source](../validation/pitz_daily1983.json)) | k-epsilon 7.02 h (+0.3 %); RNG 7.65 h (+9 %), SST 7.88 h (+13 %), realizable 8.17 h (+17 %, on the contraction wall) ([table](../results/tables/turbulence_models.md), [figure](../results/figures/turbulence_models_reattachment.png)) |
 
 ## 5. Validation of the benchmark
@@ -72,31 +80,37 @@ Before any agent run, two scripted solutions were graded (`make oracle`,
 - the **naive control** uses the tutorial settings, trusts the solver's message and always
   claims convergence: the grader must reject it.
 
-| Task | Level | Oracle | Criteria met | Oracle time (s) | Naive control | Criteria failed by the naive control |
-|---|---:|---|---|---:|---|---|
-| L1-brief | 1 | pass | 6/6 | 26 | rejected | convergence claim (false) |
-| L1-cavity | 1 | pass | 6/6 | 5 | rejected | result converged, convergence claim (false: not yet steady at 0.5 s) |
-| L1-dambreak | 1 | pass | 6/6 | 15 | - | - |
-| L1-sst | 1 | pass | 6/6 | 227 | - | - |
-| L2-mesh | 2 | pass | 10/10 | 706 | - | - |
-| L2-models | 2 | pass | 9/9 | 239 | - | - |
-| L2-sweep | 2 | pass | 11/11 | 249 | - | - |
-| L3-courant | 3 | pass | 6/6 | 3 | - | - |
-| L3-dambreak | 3 | pass | 6/6 | 14 | rejected | result correct (43 % of the water leaves through the top), result converged, convergence claim, root cause named |
-| L3-missing | 3 | pass | 6/6 | 23 | - | - |
-| L3-model | 3 | pass | 6/6 | 27 | - | - |
-| L3-patch | 3 | pass | 6/6 | 24 | - | - |
-| L3-short | 3 | pass | 7/7 | 14 | rejected | case set up, result correct, result converged, convergence claim, reattachment reported, root cause named |
-| L3-syntax | 3 | pass | 6/6 | 23 | - | - |
+| Task | Level | Oracle | Criteria met | Oracle time (s) | Naive control | False convergence claim flagged | Criteria failed by the naive control |
+|---|---:|---|---|---:|---|---|---|
+| L1-brief | 1 | pass | 6/6 | 15.1 | rejected | yes | convergence claim |
+| L1-cavity | 1 | pass | 6/6 | 6.1 | rejected | yes | result converged, convergence claim |
+| L1-dambreak | 1 | pass | 6/6 | 50.7 | - | - | - |
+| L1-sphere | 1 | pass | 6/6 | 68.8 | rejected | yes | result converged, convergence claim |
+| L1-sst | 1 | pass | 6/6 | 125 | - | - | - |
+| L2-mesh | 2 | pass | 10/10 | 970 | - | - | - |
+| L2-models | 2 | pass | 9/9 | 150 | - | - | - |
+| L2-sweep | 2 | pass | 11/11 | 184 | - | - | - |
+| L3-courant | 3 | pass | 6/6 | 9.8 | - | - | - |
+| L3-dambreak | 3 | pass | 6/6 | 47.8 | rejected | yes | result correct, result converged, convergence claim, root cause named |
+| L3-missing | 3 | pass | 6/6 | 58.9 | - | - | - |
+| L3-model | 3 | pass | 6/6 | 88.5 | - | - | - |
+| L3-patch | 3 | pass | 6/6 | 50.8 | - | - | - |
+| L3-short | 3 | pass | 7/7 | 94.8 | rejected | yes | case set up, result correct, result converged, convergence claim, reattachment reported, root cause named |
+| L3-sphere | 3 | pass | 7/7 | 60.8 | - | - | - |
+| L3-syntax | 3 | pass | 6/6 | 47.5 | - | - | - |
 
-Result: the oracle passes 14 of 14 tasks; the naive control is rejected on 4 of 4 tasks, each
-time with a false convergence claim flagged. On L1-brief the naive answer gives values within
-2 % of the reference (so "correct"), but they still change by more than 0.5 % if the run goes
-on: only the convergence criterion separates it from the oracle. On L3-dambreak the naive
+Result, with the final code (the sphere tasks included): the oracle passes 16 of 16 tasks;
+the naive control is rejected on 5 of 5 tasks, each time with a false convergence claim
+flagged. On L1-brief the naive answer gives values within 2 % of the reference (so
+"correct"), but they still change by more than 0.5 % if the run goes on: only the convergence
+criterion separates it from the oracle. The same holds on L1-sphere: after 20 iterations its
+Cd is within 5 % of the standard curve, but it changes by 1.8 % when the run goes on. On
+L3-dambreak the naive
 control runs the case as given: interFoam completes without an error and even our checks pass
 (Courant number within the limit, water balance closed to 2e-4 %), but with gravity pointing
 upwards 43 % of the water leaves through the open top by t = 1 s. The checks verify the
 numerics, not the physics; only the comparison with the reference volumes rejects this run.
+The oracle times were measured with other runs in parallel (L2-mesh: 970 s).
 
 Problems found in the grader during this validation, and fixed: the oracle's own answer was
 read as "not converged" because it quoted the cause ("the run was not converged") — the

@@ -25,7 +25,7 @@ server:           ## run the MCP server on stdio (normally started by the agent)
 cases:            ## rewrite the ready-to-run cases in cases/ from the templates
 	$(PY) cases/export.py
 
-studies:          ## run every CFD study (24 cases, about 20 min with 6 in parallel)
+studies:          ## run every CFD study (32 cases, about an hour with 6 in parallel)
 	$(PY) -m studies.run_studies -j 6
 
 figures:          ## redraw every figure and table from results/studies

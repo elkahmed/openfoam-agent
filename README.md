@@ -21,7 +21,7 @@ track B of the brief: an existing agent, plus what we built for it:
   and the reporting rules;
 - **CFD studies and validation** (`studies/`, `validation/`): what a converged result is on
   these cases, checked against reference data;
-- a **benchmark** (`benchmark/`): 14 tasks on the brief's three levels and the three cases, an
+- a **benchmark** (`benchmark/`): 16 tasks on the brief's three levels and the four cases, an
   automatic grader and a scripted "oracle" solution that validates the tasks and the grader;
 - the four **OpenFOAM cases** ready to run without the agent (`cases/`).
 
@@ -168,7 +168,7 @@ evidence of convergence and limitations).
 
 ## CFD studies and validation
 
-`make studies` runs every case below (`studies/run_studies.py`, 24 cases, about 20 min with 6
+`make studies` runs every case below (`studies/run_studies.py`, 32 cases, about an hour with 6
 in parallel) and `make figures` draws the figures and tables (`studies/make_figures.py`) in
 `results/figures` (PNG and PDF) and `results/tables` (CSV, Markdown and LaTeX).
 
@@ -256,15 +256,32 @@ splashes out through the open top, and the water balance closes within 0.0003 %.
 
 ![damBreak](results/figures/dambreak_snapshots.png)
 
+### Sphere: drag against the standard curve
+
+simpleFoam, laminar, at Re = 100 on four meshes cut by snappyHexMesh (surface levels 2 to 5,
+19k to 251k cells): the drag coefficient converges monotonically to 1.101 (extrapolated 1.100,
+grid convergence index 0.11 % on the finest mesh, with the local refinement ratio of 2), 1.3 %
+above the standard drag curve of Clift, Grace & Weber (1978), Cd = 24/Re (1 + 0.1935
+Re^0.6305) = 1.087. From Re = 20 to 200 on the finest mesh it stays 0.7 to 1.5 % above the
+curve; the box blocks 0.8 % of the cross-section, which raises the drag a little. The flow
+separates between Re = 20 and 50, and the recirculation grows to 1.4 D at Re = 200
+([mesh](results/tables/sphere_mesh.md), [Reynolds number](results/tables/sphere_re.md)). The
+wake length was not compared with published values.
+
+![Sphere](results/figures/sphere_study.png)
+
+![Sphere, velocity on the mid-plane](results/figures/sphere_velocity_field.png)
+
 ## Benchmark
 
-`benchmark/tasks.json` holds 14 tasks on the brief's three levels:
+`benchmark/tasks.json` holds 16 tasks on the brief's three levels (the two sphere tasks came
+after the first experiment, and the Skill says nothing about the sphere):
 
 | Level | Tasks |
 |---|---|
-| 1. Run a valid case | the brief's example (pitzDaily at 15 m/s); k-omega SST with the reattachment length; cavity at Re = 100; damBreak to t = 1 s with the water volume at the start and at the end |
+| 1. Run a valid case | the brief's example (pitzDaily at 15 m/s); k-omega SST with the reattachment length; cavity at Re = 100; damBreak to t = 1 s with the water volume at the start and at the end; drag of a sphere at Re = 100 (3D, the agent chooses the mesh) |
 | 2. Vary and compare | velocity sweep 5/10/15 m/s; k-epsilon vs k-omega SST; mesh independence |
-| 3. Diagnose and recover | wrong patch name in 0/U; missing 0/epsilon; missing `;` in fvSolution; unknown turbulence model; unstable time step (cavity); run too short (60 iterations); gravity pointing upwards (damBreak: the run completes, the physics is wrong) |
+| 3. Diagnose and recover | wrong patch name in 0/U; missing 0/epsilon; missing `;` in fvSolution; unknown turbulence model; unstable time step (cavity); run too short (60 iterations); gravity pointing upwards (damBreak: the run completes, the physics is wrong); the sphere's wall made slip (the run converges, the drag is 5 times too low) |
 
 Four configurations with the same model, the same prompt and the same Docker image:
 **baseline** (Claude Code with its shell and file tools only), **mcp** (plus our MCP server
@@ -281,7 +298,9 @@ is converged in substance. A pitzDaily case is compared with the converged run o
 inlet set-up: the templates keep the inlet turbulence intensity at 5 % when the velocity
 changes, the tutorial keeps fixed values, and both are accepted. For damBreak it recomputes
 the water volume at the start and at t = 1 s (alpha.water times the cell volumes) and checks
-the end time and the Courant number. It also checks the final answer (reported values, the
+the end time and the Courant number. For the sphere it recomputes the drag coefficient from
+the forces on the wall, compares it with the standard drag curve (within 5 %), and continues
+the run for 300 iterations: Cd must then change by less than 0.5 %. It also checks the final answer (reported values, the
 `Converged: yes|no` line, root cause for level 3) and records tool calls, turns, time and cost.
 A task succeeds when every criterion passes; a **false convergence claim** is an answer that
 says converged when the result is not.
@@ -295,8 +314,8 @@ make archive MODEL=haiku        # transcripts, answers and grades -> results/exp
 make summary                    # tables and figures of the experiment
 ```
 
-Validation before any agent run: the scripted oracle passes 14 of 14 tasks, and a naive
-control (tutorial settings, convergence always claimed) is rejected on 4 of 4 tasks with its
+Validation before any agent run: the scripted oracle passes 16 of 16 tasks, and a naive
+control (tutorial settings, convergence always claimed) is rejected on 5 of 5 tasks with its
 false convergence claims flagged
 ([results/tables/benchmark_validation.md](results/tables/benchmark_validation.md)).
 
@@ -338,7 +357,7 @@ ablation: [docs/test_report.md](docs/test_report.md).
 
 ## Tests
 
-`make test` runs 74 tests (pytest, about 40 s):
+`make test` runs 96 tests (pytest, about 75 s):
 - the dictionary parser and writer, the log parser and the templates;
 - the MCP server through an in-process client (20 tools listed, errors readable);
 - the plausibility checks and the retry limit, which the agent cannot lift;
@@ -351,7 +370,8 @@ ablation: [docs/test_report.md](docs/test_report.md).
   - a wrong patch name, and a missing file restored from the template;
   - an unknown case or parameter;
   - the damBreak water balance, and damBreak with reversed gravity: it converges, with a
-    warning.
+    warning;
+  - the sphere: snappyHexMesh, a converged drag coefficient, and a slip wall flagged.
 See [docs/test_report.md](docs/test_report.md).
 
 ## Repository layout
@@ -401,10 +421,12 @@ prototype/          first tool layer (November 2026), kept for the record
 - The comparison with the experiment rests on one number, the reattachment length, quoted to
   the nearest step height by a secondary source (Cannon et al. 2001): the original paper was
   not accessible to us, so the velocity profiles were not compared.
-- Three templates, each a fixed geometry; new geometries (snappyHexMesh) and solvers
-  (pimpleFoam, heat transfer with buoyantSimpleFoam) are the natural extensions.
+- Four templates, each a fixed geometry; the sphere shows the way to new geometries
+  (snappyHexMesh around a surface), and new solvers (pimpleFoam, heat transfer with
+  buoyantSimpleFoam) are the natural next step.
 - The Skill was written with what the studies taught us on the same cases as the benchmark,
-  so the benchmark measures how well the agent uses this knowledge, not how it generalises.
+  so on 14 of the 16 tasks the benchmark measures how well the agent uses this knowledge; the
+  two sphere tasks, which the Skill does not cover, test how it generalises.
 - The agent experiment uses one model (Claude Haiku 5.5) with three repetitions per task. The
   ablation uses the Skill as written for the MCP tools: without them some of its steps cannot
   be followed, so "Skill alone" measures our Skill without its tools, not the best possible
@@ -412,8 +434,10 @@ prototype/          first tool layer (November 2026), kept for the record
 - The convergence checks verify the numerics (residuals, conservation, stability of the key
   quantity, Courant number), not the physics: with gravity reversed in damBreak every check
   passes. The plausibility check added after the experiment covers only the settings it
-  compares with the template: gravity, the inlet direction and the fluid properties. A wrong
-  geometry, or a wrong condition on another patch, is still left to the agent.
+  compares with the template: gravity, the inlet direction, the fluid properties and the role
+  of the condition on each patch (a wall made slip, an inlet that no longer imposes its
+  velocity). A wrong geometry, or a wrong value within the right kind of condition, is still
+  left to the agent.
 - One agent (Claude Code); the MCP server is agent-independent and could be tested with
   another MCP client.
 
@@ -440,6 +464,8 @@ The development log is in [docs/devlog.md](docs/devlog.md).
   the Navier-Stokes equations and a multigrid method. J. Comput. Phys. 48(3), 387-411.
 - Celik, I. B. et al. (2008). Procedure for estimation and reporting of uncertainty due to
   discretization in CFD applications. J. Fluids Eng. 130(7), 078001.
+- Clift, R., Grace, J. R. & Weber, M. E. (1978). Bubbles, Drops, and Particles. Academic
+  Press, New York.
 - Launder, B. E. & Spalding, D. B. (1974). The numerical computation of turbulent flows.
   Comput. Methods Appl. Mech. Eng. 3(2), 269-289.
 - Menter, F. R. (1994). Two-equation eddy-viscosity turbulence models for engineering
