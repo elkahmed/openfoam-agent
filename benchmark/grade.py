@@ -145,6 +145,12 @@ def inlet_turbulence(case: Path, s: dict) -> str | None:
     return kinds.pop() if len(kinds) == 1 else "other"
 
 
+#: boundary conditions of U that impose a velocity, and the entry that holds it
+FIXED_VELOCITY = {"fixedValue": "value"}
+FREESTREAM_VELOCITY = {"freestreamVelocity": "freestreamValue", "freestream": "freestreamValue",
+                       "inletOutlet": "inletValue"}
+
+
 def case_settings(case: Path, kind: str) -> dict:
     s: dict = {"path": str(case), "kind": kind}
     times = time_dirs(case)
@@ -158,11 +164,16 @@ def case_settings(case: Path, kind: str) -> dict:
     if u0 is not None:
         bf = u0.get("boundaryField")
         if isinstance(bf, fd.FoamDict):
-            for patch, spec in bf.items():
-                if isinstance(spec, fd.FoamDict) and spec.get("type") == "fixedValue":
-                    v = fd.parse_uniform(spec.get("value"))
-                    if isinstance(v, list) and any(abs(c) > 0 for c in v):
-                        s["driven_patch"], s["driven_velocity"] = patch, float(v[0])
+            # the velocity a patch imposes: a fixed value first (the tutorials and templates);
+            # failing that, the free-stream conditions an agent may write for an external flow
+            for kinds in (FIXED_VELOCITY, FREESTREAM_VELOCITY):
+                for patch, spec in bf.items():
+                    if isinstance(spec, fd.FoamDict) and spec.get("type") in kinds:
+                        v = fd.parse_uniform(spec.get(kinds[spec.get("type")]))
+                        if isinstance(v, list) and any(abs(c) > 0 for c in v):
+                            s["driven_patch"], s["driven_velocity"] = patch, float(v[0])
+                if "driven_velocity" in s:
+                    break
     tp = _safe_parse(case / "constant" / "turbulenceProperties")
     if tp is not None:
         s["model"] = fd.get(tp, "RAS/RASModel") if fd.get(tp, "simulationType") == "RAS" \

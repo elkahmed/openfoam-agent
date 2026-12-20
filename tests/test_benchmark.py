@@ -134,3 +134,21 @@ def test_history_and_transcript_stats(tmp_path):
                  {"type": "text", "text": json.dumps({"plausibility_warnings": []})}]}]}}]
     (tmp_path / "t.jsonl").write_text("\n".join(json.dumps(x) for x in lines))
     assert transcript_stats(tmp_path / "t.jsonl")["inspections_with_plausibility_warning"] == 1
+
+
+@pytest.mark.parametrize("bc, entry", [("fixedValue", "value"),
+                                       ("freestreamVelocity", "freestreamValue"),
+                                       ("freestream", "freestreamValue")])
+def test_free_stream_velocity_is_read(tmp_path, bc, entry):
+    """A sphere built by hand often imposes its velocity with a free-stream condition: the
+    grader must read it, or it cannot compute the Reynolds number and rejects the case."""
+    from benchmark.grade import case_settings
+    (tmp_path / "0").mkdir()
+    (tmp_path / "0" / "U").write_text(
+        "FoamFile { version 2.0; format ascii; class volVectorField; object U; }\n"
+        "dimensions [0 1 -1 0 0 0 0];\ninternalField uniform (1 0 0);\nboundaryField\n{\n"
+        f"    inlet {{ type {bc}; {entry} uniform (1 0 0); }}\n"
+        "    outlet { type inletOutlet; inletValue uniform (0 0 0); value uniform (1 0 0); }\n"
+        "    sphere { type noSlip; }\n}\n")
+    s = case_settings(tmp_path, "sphere")
+    assert s["driven_velocity"] == 1.0 and s["driven_patch"] == "inlet"
