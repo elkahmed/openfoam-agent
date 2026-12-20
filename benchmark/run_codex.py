@@ -24,6 +24,7 @@ import os
 import shutil
 import signal
 import subprocess
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -33,6 +34,8 @@ from .workspace import (PYTHON, ROOT, TASKS, WITH_MCP, WITH_SKILL, get_task, pre
 
 CODEX = os.environ.get("CODEX_BIN", "codex")
 DEFAULT_ROOT = Path("/private/tmp/openfoam_bench_codex")
+#: set when a run reports the account's usage limit: no new run starts after it
+LIMIT_REACHED = threading.Event()
 LABEL = "codex"                    # the runs' folder, as "haiku" or "sonnet" for Claude Code
 CONDITIONS = ("baseline", "mcp", "mcp_only", "skill_only")
 DISABLED = ("apps", "browser_use", "browser_use_external", "computer_use", "image_generation",
@@ -43,8 +46,10 @@ def codex_home(home: Path) -> Path:
     """A Codex home with nothing but the login: no configuration, memories or user skills."""
     home.mkdir(parents=True, exist_ok=True)
     auth = home / "auth.json"
-    if not auth.exists():
+    try:
         auth.symlink_to(Path.home() / ".codex" / "auth.json")
+    except FileExistsError:
+        pass
     return home
 
 
@@ -116,7 +121,9 @@ def summary(events: Path) -> dict:
 
 
 def run_one(model: str, effort: str, condition: str, task_id: str, rep: int, root: Path,
-            timeout_s: int = 3600) -> dict:
+            timeout_s: int = 3600) -> dict | None:
+    if LIMIT_REACHED.is_set():
+        return None
     task = get_task(task_id)
     workdir = workspace_for(root, LABEL, condition, task_id, rep)
     record = record_for(root, LABEL, condition, task_id, rep)
@@ -128,7 +135,7 @@ def run_one(model: str, effort: str, condition: str, task_id: str, rep: int, roo
             "task": task_id, "rep": rep, "codex_version": codex_version(),
             "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "prompt": prompt,
             "command": cmd[:-1] + ["<prompt>"], "workspace": str(workdir)}
-    env = dict(os.environ, CODEX_HOME=str(codex_home(root.with_name(root.name + "_home"))))
+    env = dict(os.environ, CODEX_HOME=str(root.with_name(root.name + "_home")))
     with open(record / "transcript.jsonl", "w") as out:
         # its own process group, so that a timeout also stops what the agent started
         proc = subprocess.Popen(cmd, cwd=workdir, stdin=subprocess.DEVNULL, stdout=out,
@@ -143,6 +150,10 @@ def run_one(model: str, effort: str, condition: str, task_id: str, rep: int, roo
             meta["exit_code"], meta["timeout"] = None, True
     meta["wall_time_s"] = round(time.time() - t0, 1)
     meta.update(summary(record / "transcript.jsonl"))
+    if "hit your usage limit" in (record / "transcript.jsonl").read_text():
+        LIMIT_REACHED.set()               # not the agent's failure: run it again later
+        meta["usage_limit"] = True
+        answer.unlink(missing_ok=True)
     if not answer.exists():
         answer.write_text("")
     (record / "run_meta.json").write_text(json.dumps(meta, indent=1))
@@ -181,10 +192,13 @@ def main(argv=None) -> None:
         for f in ("transcript.jsonl", "answer.md", "run_meta.json", "grade.json"):
             (record / f).unlink(missing_ok=True)
         write_record(record, task, c, work)
+    codex_home(args.root.with_name(args.root.name + "_home"))   # once, before the runs start
     print(f"{len(jobs)} runs with codex ({args.model}, {args.effort}), {args.jobs} at a time",
           flush=True)
     with ThreadPoolExecutor(args.jobs) as ex:
         list(ex.map(lambda j: run_one(args.model, args.effort, *j, args.root), jobs))
+    if LIMIT_REACHED.is_set():
+        raise SystemExit("usage limit reached: run the same command again later")
 
 
 if __name__ == "__main__":
