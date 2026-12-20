@@ -471,8 +471,41 @@ def reported(answer: str, ref_xr_over_h: float) -> bool:
     return any(abs(v - t) <= REPORT_TOL * t for v in numbers(answer) for t in targets)
 
 
+def history_stats(work: Path) -> dict:
+    """What the run history of the MCP tools shows (runs with the server only): solver runs,
+    runs refused by the retry limit, convergence checks that gave a plausibility warning, and
+    the longest series of runs of one case without a converged verdict between them."""
+    path = work / "runs" / "history.jsonl"
+    if not path.exists():
+        return {}
+    runs = refused = warned = 0
+    streak: dict[str, int] = {}
+    longest = 0
+    for line in path.read_text().splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        action, case = ev.get("action"), ev.get("case")
+        if action == "run_solver":
+            runs += 1
+            streak[case] = streak.get(case, 0) + 1
+            longest = max(longest, streak[case])
+        elif action == "run_refused":
+            refused += 1
+        elif action == "check_convergence":
+            warned += bool(ev.get("plausibility_warnings"))
+            if ev.get("converged"):
+                streak[case] = 0
+        elif action == "create_case":
+            streak[case] = 0
+    return {"runs": runs, "runs_refused": refused, "checks_with_plausibility_warning": warned,
+            "longest_series_without_convergence": longest}
+
+
 def transcript_stats(path: Path) -> dict:
     calls, errors, solver_runs = {}, 0, 0
+    inspect_warned = 0
     if not path.exists():
         return {}
     for line in path.read_text().splitlines():
@@ -494,10 +527,13 @@ def transcript_stats(path: Path) -> dict:
                         r"(^|[;&|'\"\s])(simpleFoam|icoFoam|interFoam|pimpleFoam|foamRun)(\s|$|;|&|')", cmd) \
                         and "-postProcess" not in cmd:
                     solver_runs += 1
-            elif block.get("type") == "tool_result" and block.get("is_error"):
-                errors += 1
+            elif block.get("type") == "tool_result":
+                errors += bool(block.get("is_error"))
+                if re.search(r'plausibility_warnings\\?"\s*:\s*\[\s*\\?"', json.dumps(block.get("content"))):
+                    inspect_warned += 1
     return {"tool_calls": sum(calls.values()), "tool_calls_by_name": calls,
             "tool_errors": errors, "solver_runs": solver_runs,
+            "inspections_with_plausibility_warning": inspect_warned,
             "mcp_tool_calls": sum(v for k, v in calls.items() if k.startswith("mcp__"))}
 
 
@@ -680,6 +716,7 @@ def grade_run(run: Path, tmp: Path) -> dict:
     if exp.get("root_cause"):
         criteria["root_cause_named"] = any(k.lower() in answer.lower() for k in exp["root_cause"])
     stats = transcript_stats(run / "transcript.jsonl")
+    stats["history"] = history_stats(work)
     result = {
         "task": task["id"], "level": task["level"], "condition": condition,
         "model": meta.get("model"), "rep": meta.get("rep"),

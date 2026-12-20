@@ -110,3 +110,27 @@ def test_sphere_tasks_and_classification(tmp_path):
     assert classify(own) == "sphere"
     (own / "system" / "snappyHexMeshDict").unlink()
     assert classify(own) == "other"
+
+
+def test_history_and_transcript_stats(tmp_path):
+    """The grader counts the solver runs, the refusals of the retry limit, the checks with a
+    plausibility warning and the longest series of runs without a converged verdict."""
+    from benchmark.grade import history_stats, transcript_stats
+    events = [("create_case", {}), ("run_solver", {}),
+              ("check_convergence", {"converged": False, "plausibility_warnings": 1}),
+              ("run_solver", {}), ("check_convergence", {"converged": False}),
+              ("run_solver", {}), ("check_convergence", {"converged": True}),
+              ("run_solver", {}), ("run_refused", {})]
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "runs" / "history.jsonl").write_text("\n".join(
+        json.dumps({"case": "c", "action": a, **kw}) for a, kw in events))
+    assert history_stats(tmp_path) == {"runs": 4, "runs_refused": 1,
+                                       "checks_with_plausibility_warning": 1,
+                                       "longest_series_without_convergence": 3}
+    result = {"case": "c", "plausibility_warnings": ["gravity points up"]}
+    lines = [{"message": {"content": [{"type": "tool_result", "content": [
+        {"type": "text", "text": json.dumps(result, separators=(",", ":"))}]}]}},
+             {"message": {"content": [{"type": "tool_result", "content": [
+                 {"type": "text", "text": json.dumps({"plausibility_warnings": []})}]}]}}]
+    (tmp_path / "t.jsonl").write_text("\n".join(json.dumps(x) for x in lines))
+    assert transcript_stats(tmp_path / "t.jsonl")["inspections_with_plausibility_warning"] == 1
