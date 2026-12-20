@@ -6,7 +6,7 @@
 | L1 | Claude Code + Skill | 12 | 0.667 | 0.875 | 2 | 143 | 0.0167 |
 | L1 | Claude Code + MCP | 12 | 1 | 1 | 0 | 79.6 | 0.00644 |
 | L1 | Claude Code + MCP + Skill | 12 | 1 | 1 | 0 | 68.9 | 0.0072 |
-| L2 | Claude Code alone | 9 | 0 | 0.717 | 6 | 275 | 0.0329 |
+| L2 | Claude Code alone | 9 | 0 | 0.737 | 6 | 275 | 0.0329 |
 | L2 | Claude Code + Skill | 9 | 0.556 | 0.938 | 2 | 555 | 0.0417 |
 | L2 | Claude Code + MCP | 9 | 0.444 | 0.92 | 0 | 646 | 0.013 |
 | L2 | Claude Code + MCP + Skill | 9 | 0.889 | 0.988 | 0 | 598 | 0.0145 |
@@ -14,7 +14,7 @@
 | L3 | Claude Code + Skill | 21 | 0.429 | 0.81 | 12 | 92.6 | 0.0136 |
 | L3 | Claude Code + MCP | 21 | 1 | 1 | 0 | 81 | 0.00943 |
 | L3 | Claude Code + MCP + Skill | 21 | 0.952 | 0.993 | 0 | 104 | 0.0112 |
-| all | Claude Code alone | 42 | 0.286 | 0.772 | 27 | 124 | 0.0178 |
+| all | Claude Code alone | 42 | 0.286 | 0.776 | 27 | 124 | 0.0178 |
 | all | Claude Code + Skill | 42 | 0.524 | 0.856 | 16 | 206 | 0.0205 |
 | all | Claude Code + MCP | 42 | 0.881 | 0.983 | 0 | 202 | 0.00934 |
 | all | Claude Code + MCP + Skill | 42 | 0.952 | 0.994 | 0 | 200 | 0.0108 |

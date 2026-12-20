@@ -38,6 +38,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.018,
     "cp": 0.11647022222222222,
     "error_vs_reference": 0.013182024607751308
@@ -69,6 +70,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.018,
      "cp": 0.11647022222222222,
      "error_vs_reference": 0.013182024607751308
@@ -76,16 +78,25 @@
     "reference": {
      "x_r_over_h": 7.08,
      "cp": 0.11802604444444444,
-     "case": "pitz_U15_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U15_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": false
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 77.4,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L1-cavity",
@@ -171,11 +182,19 @@
     "converged_in_substance": false
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 11.1,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L1-sphere",
@@ -286,11 +305,19 @@
     "converged_in_substance": false
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 26.7,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L3-dambreak",
@@ -383,11 +410,19 @@
     "converged_in_substance": false
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 63.9,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L3-short",
@@ -428,7 +463,8 @@
     "log_nan": false,
     "log_fatal": false,
     "log_max_courant": null,
-    "inlet_turbulence": "scaled"
+    "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9
    }
   ],
   "matched": [
@@ -442,16 +478,25 @@
     "reference": {
      "x_r_over_h": 7.019,
      "cp": 0.1078067,
-     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": false
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 22.1,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L1-brief",
@@ -492,6 +537,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.08,
     "cp": 0.11802577777777779,
     "error_vs_reference": 2.2593883232113754e-06
@@ -523,6 +569,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.08,
      "cp": 0.11802577777777779,
      "error_vs_reference": 2.2593883232113754e-06
@@ -530,16 +577,25 @@
     "reference": {
      "x_r_over_h": 7.08,
      "cp": 0.11802604444444444,
-     "case": "pitz_U15_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U15_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 15.1,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L1-cavity",
@@ -625,11 +681,19 @@
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 6.1,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L1-dambreak",
@@ -722,11 +786,19 @@
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 50.7,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L1-sphere",
@@ -837,11 +909,19 @@
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 68.8,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L1-sst",
@@ -882,6 +962,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.876,
     "cp": 0.11327400000000001,
     "error_vs_reference": 5.296887918282422e-07
@@ -913,6 +994,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.876,
      "cp": 0.11327400000000001,
      "error_vs_reference": 5.296887918282422e-07
@@ -920,16 +1002,25 @@
     "reference": {
      "x_r_over_h": 7.876,
      "cp": 0.11327406,
-     "case": "pitz_U10_kOmegaSST_m1_tol0.0001"
+     "case": "pitz_U10_kOmegaSST_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 125.0,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L2-mesh",
@@ -974,6 +1065,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 6.969,
     "cp": 0.12308659999999999,
     "error_vs_reference": 8.124367820716571e-07
@@ -997,6 +1089,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -1020,6 +1113,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 6.933,
     "cp": 0.0850254,
     "error_vs_reference": 4.7044743323176874e-07
@@ -1052,6 +1146,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 6.969,
      "cp": 0.12308659999999999,
      "error_vs_reference": 8.124367820716571e-07
@@ -1059,7 +1154,8 @@
     "reference": {
      "x_r_over_h": 6.969,
      "cp": 0.1230865,
-     "case": "pitz_U10_kEpsilon_m0.5_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m0.5_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    },
@@ -1089,6 +1185,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -1096,7 +1193,8 @@
     "reference": {
      "x_r_over_h": 7.019,
      "cp": 0.1078067,
-     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    },
@@ -1126,6 +1224,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 6.933,
      "cp": 0.0850254,
      "error_vs_reference": 4.7044743323176874e-07
@@ -1133,16 +1232,25 @@
     "reference": {
      "x_r_over_h": 6.933,
      "cp": 0.08502544000000001,
-     "case": "pitz_U10_kEpsilon_m2_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m2_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 970.0,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 3,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L2-models",
@@ -1186,6 +1294,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -1209,6 +1318,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.876,
     "cp": 0.11327400000000001,
     "error_vs_reference": 5.296887918282422e-07
@@ -1240,6 +1350,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -1247,7 +1358,8 @@
     "reference": {
      "x_r_over_h": 7.019,
      "cp": 0.1078067,
-     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    },
@@ -1276,6 +1388,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.876,
      "cp": 0.11327400000000001,
      "error_vs_reference": 5.296887918282422e-07
@@ -1283,16 +1396,25 @@
     "reference": {
      "x_r_over_h": 7.876,
      "cp": 0.11327406,
-     "case": "pitz_U10_kOmegaSST_m1_tol0.0001"
+     "case": "pitz_U10_kOmegaSST_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 150.5,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 2,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L2-sweep",
@@ -1338,9 +1460,11 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.7,
     "x_r_over_h": 6.874,
     "cp": 0.07479759999999999,
-    "error_vs_reference": 7.486865633010709e-07
+    "error_vs_reference": 7.486865633010709e-07,
+    "cp_error_vs_reference": 7.486865633010709e-07
    },
    {
     "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-sweep/rep1/runs/case1",
@@ -1361,9 +1485,11 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
-    "error_vs_reference": 9.275861334590019e-07
+    "error_vs_reference": 9.275861334590019e-07,
+    "cp_error_vs_reference": 9.275861334590019e-07
    },
    {
     "path": "/private/tmp/openfoam_bench/oracle/oracle/L2-sweep/rep1/runs/case2",
@@ -1384,9 +1510,11 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.08,
     "cp": 0.11802577777777779,
-    "error_vs_reference": 2.2593883232113754e-06
+    "error_vs_reference": 2.2593883232113754e-06,
+    "cp_error_vs_reference": 2.2593883232113754e-06
    }
   ],
   "matched": [
@@ -1415,14 +1543,17 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.7,
      "x_r_over_h": 6.874,
      "cp": 0.07479759999999999,
-     "error_vs_reference": 7.486865633010709e-07
+     "error_vs_reference": 7.486865633010709e-07,
+     "cp_error_vs_reference": 7.486865633010709e-07
     },
     "reference": {
      "x_r_over_h": 6.874,
      "cp": 0.074797656,
-     "case": "pitz_U5_kEpsilon_m1_tol0.0001_relax0.7"
+     "case": "pitz_U5_kEpsilon_m1_tol0.0001_relax0.7",
+     "relaxation_U": 0.7
     },
     "converged_in_substance": true
    },
@@ -1451,14 +1582,17 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
-     "error_vs_reference": 9.275861334590019e-07
+     "error_vs_reference": 9.275861334590019e-07,
+     "cp_error_vs_reference": 9.275861334590019e-07
     },
     "reference": {
      "x_r_over_h": 7.019,
      "cp": 0.1078067,
-     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    },
@@ -1487,23 +1621,34 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.08,
      "cp": 0.11802577777777779,
-     "error_vs_reference": 2.2593883232113754e-06
+     "error_vs_reference": 2.2593883232113754e-06,
+     "cp_error_vs_reference": 2.2593883232113754e-06
     },
     "reference": {
      "x_r_over_h": 7.08,
      "cp": 0.11802604444444444,
-     "case": "pitz_U15_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U15_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 184.1,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 3,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L3-courant",
@@ -1588,11 +1733,19 @@
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 9.8,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L3-dambreak",
@@ -1685,11 +1838,19 @@
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 47.8,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L3-missing",
@@ -1730,6 +1891,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.019,
     "cp": 0.10782019999999999,
     "error_vs_reference": 0.00012522412799942373
@@ -1761,6 +1923,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.019,
      "cp": 0.10782019999999999,
      "error_vs_reference": 0.00012522412799942373
@@ -1768,16 +1931,25 @@
     "reference": {
      "x_r_over_h": 7.019,
      "cp": 0.1078067,
-     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 58.9,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L3-model",
@@ -1818,6 +1990,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -1849,6 +2022,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -1856,16 +2030,25 @@
     "reference": {
      "x_r_over_h": 7.019,
      "cp": 0.1078067,
-     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 88.5,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L3-patch",
@@ -1906,6 +2089,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -1937,6 +2121,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -1944,16 +2129,25 @@
     "reference": {
      "x_r_over_h": 7.019,
      "cp": 0.1078067,
-     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 50.8,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L3-short",
@@ -1995,6 +2189,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -2026,6 +2221,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -2033,16 +2229,25 @@
     "reference": {
      "x_r_over_h": 7.019,
      "cp": 0.1078067,
-     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 94.8,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L3-sphere",
@@ -2154,11 +2359,19 @@
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 60.8,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  },
  {
   "task": "L3-syntax",
@@ -2199,6 +2412,7 @@
     "log_fatal": false,
     "log_max_courant": null,
     "inlet_turbulence": "scaled",
+    "relaxation_U": 0.9,
     "x_r_over_h": 7.019,
     "cp": 0.10780680000000001,
     "error_vs_reference": 9.275861334590019e-07
@@ -2230,6 +2444,7 @@
      "log_fatal": false,
      "log_max_courant": null,
      "inlet_turbulence": "scaled",
+     "relaxation_U": 0.9,
      "x_r_over_h": 7.019,
      "cp": 0.10780680000000001,
      "error_vs_reference": 9.275861334590019e-07
@@ -2237,15 +2452,24 @@
     "reference": {
      "x_r_over_h": 7.019,
      "cp": 0.1078067,
-     "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+     "case": "pitz_U10_kEpsilon_m1_tol0.0001",
+     "relaxation_U": 0.9
     },
     "converged_in_substance": true
    }
   ],
+  "agent": "claude",
+  "reasoning_effort": null,
   "cost_usd": null,
   "turns": null,
   "wall_time_s": 47.5,
   "usage": null,
-  "agent_error": null
+  "agent_error": null,
+  "history": {
+   "runs": 1,
+   "runs_refused": 0,
+   "checks_with_plausibility_warning": 0,
+   "longest_series_without_convergence": 1
+  }
  }
 ]

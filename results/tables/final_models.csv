@@ -1,0 +1,7 @@
+agent and model,configuration,runs,solved,false convergence claims,cost per run (USD),wall time per run (s),Fisher p (solved),tasks better / worse / equal,sign test p (tasks)
+"Claude Code, Haiku 5.5",alone,48,17,26,0.019344571489361702,252.0875,,,
+"Claude Code, Haiku 5.5",with MCP server + Skill,48,46,0,0.011686036041666667,213.26041666666666,1.700258778080662e-10,12 / 0 / 4,0.00048828125
+"Claude Code, Sonnet 5.5",alone,48,22,23,0.13632604375000001,377.53125,,,
+"Claude Code, Sonnet 5.5",with MCP server + Skill,48,44,4,0.11132883333333334,250.36249999999998,1.6697748725457944e-06,10 / 0 / 6,0.001953125
+"Codex, GPT-6.2",alone,16,15,0,,321.2125,,,
+"Codex, GPT-6.2",with MCP server + Skill,16,14,1,,282.20625,1.0,0 / 1 / 15,1.0
