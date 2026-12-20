@@ -6,7 +6,8 @@ import pytest
 
 from benchmark.grade import inlet_turbulence, sci_numbers
 from benchmark.summarize import compare, fisher_exact, sign_test
-from benchmark.workspace import get_task, prepare
+from benchmark.run import record_for, workspace_for
+from benchmark.workspace import TASKS, get_task, prepare, write_record
 
 
 @pytest.mark.parametrize("condition, server, skill", [
@@ -18,8 +19,23 @@ def test_configurations_differ_only_by_the_server_and_the_skill(tmp_path, condit
     assert ("openfoam" in servers) is server
     assert (work / ".claude" / "skills" / "openfoam-cfd" / "SKILL.md").exists() is skill
     assert sorted(p.name for p in work.iterdir()) == \
-        sorted(["mcp.json", "runs", "task.json"] + ([".claude"] if skill else []))
-    assert json.loads((work / "task.json").read_text())["condition"] == condition
+        sorted(["mcp.json", "runs"] + ([".claude"] if skill else []))
+
+
+def test_the_agent_cannot_read_the_task_definition(tmp_path):
+    """The task's fault and expected answer stay in the record folder, apart from the agent's
+    workspace, whose path does not name the task either."""
+    root = tmp_path / "bench"
+    for task in [t for t in TASKS if t["level"] == 3]:
+        ws = workspace_for(root, "haiku", "baseline", task["id"], 1)
+        record = record_for(root, "haiku", "baseline", task["id"], 1)
+        prepare(task, "baseline", ws)
+        write_record(record, task, "baseline", ws)
+        assert task["id"] not in str(ws) and task["id"].split("-")[1] not in ws.name
+        assert root not in ws.parents and record not in ws.parents
+        assert not list(ws.rglob("task.json"))
+        spec = json.loads((record / "task.json").read_text())
+        assert spec["workspace"] == str(ws) and spec["task"]["id"] == task["id"]
 
 
 def test_water_volumes_in_scientific_notation():

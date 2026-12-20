@@ -512,11 +512,14 @@ def _ref_key(kind, U=None, model=None, mesh=None):
 def grade_run(run: Path, tmp: Path) -> dict:
     spec = json.loads((run / "task.json").read_text())
     task, condition = spec["task"], spec["condition"]
+    # the agent's folder: apart from the record since the second experiment, the same folder
+    # before (and for the oracle)
+    work = Path(spec["workspace"]) if spec.get("workspace") else run
     exp = task["expect"]
     answer = (run / "answer.md").read_text() if (run / "answer.md").exists() else ""
     meta = json.loads((run / "run_meta.json").read_text()) if (run / "run_meta.json").exists() else {}
     cases = []
-    for c in find_cases(run):
+    for c in find_cases(work):
         kind = classify(c)
         s = case_settings(c, kind)
         if kind == "pitzDaily":
@@ -662,9 +665,9 @@ def grade_run(run: Path, tmp: Path) -> dict:
             criteria["drag_coefficient_reported"] = bool(refs) and all(
                 any(abs(v - r["cd"]) <= r["tolerance"] * r["cd"] for v in numbers(answer))
                 for r in refs)
-    images = [p for p in run.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".svg", ".pdf")
-              and not any(q.startswith(".") for q in p.relative_to(run).parts)]
-    vtk = any(run.rglob("*.vtk")) or any(run.rglob("*.vtu")) or any(run.rglob("*.vtp"))
+    images = [p for p in work.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".svg", ".pdf")
+              and not any(q.startswith(".") for q in p.relative_to(work).parts)]
+    vtk = any(work.rglob("*.vtk")) or any(work.rglob("*.vtu")) or any(work.rglob("*.vtp"))
     for item in exp.get("outputs", []):
         if item == "velocity":
             criteria["velocity_output"] = vtk or any(re.search(r"(^|[^a-z])(u|ux|umag|velocity|vel|speed)"

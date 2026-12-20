@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from .run import DEFAULT_ROOT
-from .workspace import TASKS, get_task, prepare
+from .workspace import TASKS, get_task, prepare, write_record
 
 H = 0.0254
 
@@ -177,9 +177,7 @@ def main(argv=None) -> None:
     for tid in tasks:
         work = DEFAULT_ROOT / "oracle" / condition / tid / "rep1"
         prepare(get_task(tid), "baseline", work)
-        spec = json.loads((work / "task.json").read_text())
-        spec["condition"] = condition
-        (work / "task.json").write_text(json.dumps(spec, indent=1))
+        write_record(work, get_task(tid), condition, work)   # no agent here: one folder
         os.environ["OPENFOAM_AGENT_RUNS"] = str(work / "runs")
         import openfoam_agent as oa
         t0 = time.time()
