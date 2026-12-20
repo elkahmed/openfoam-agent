@@ -101,7 +101,7 @@ def write_table(stem: str, header: list[str], rows: list[list], caption: str,
                "~": r"\~{}", "{": r"\{", "}": r"\}", "$": r"\$", "^": r"\^{}"}
         return re.sub(r"[\\%_&#~{}$^]", lambda m: rep[m.group()], s)
     wrap = wrap or {}
-    cols = "".join(f"p{{{wrap[i]}}}" if i in wrap else "r" if r else "l"
+    cols = "".join(f">{{\\raggedright\\arraybackslash}}p{{{wrap[i]}}}" if i in wrap else "r" if r else "l"
                    for i, r in enumerate(right))
     lines = [r"\begin{table}[htbp]", r"\centering", r"\small", f"\\caption{{{tex(caption)}}}",
              f"\\label{{tab:{stem}}}", r"\begin{adjustbox}{max width=\linewidth, max totalheight=0.9\textheight}",

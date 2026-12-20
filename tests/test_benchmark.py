@@ -96,7 +96,8 @@ def test_inlet_turbulence_reads_the_internal_field_macro(tmp_path):
 
 def test_sphere_tasks_and_classification(tmp_path):
     """The sphere tasks start from the template (L3: its wall made slip); the grader recognises
-    a sphere case, the template's or one made by hand with snappyHexMesh."""
+    a sphere case, the template's, one made by hand with snappyHexMesh or a mesh written by a
+    script."""
     from benchmark.grade import classify
     work = prepare(get_task("L3-sphere"), "baseline", tmp_path / "w")
     u = (work / "runs" / "sphere_case" / "0" / "U").read_text()
@@ -110,6 +111,16 @@ def test_sphere_tasks_and_classification(tmp_path):
     assert classify(own) == "sphere"
     (own / "system" / "snappyHexMeshDict").unlink()
     assert classify(own) == "other"
+    # a mesh written by a script, with no meshing dictionary: its patches say what it is
+    script = tmp_path / "script"
+    (script / "constant" / "polyMesh").mkdir(parents=True)
+    (script / "constant" / "polyMesh" / "boundary").write_text(
+        "2\n(\n sphere { type wall; nFaces 3456; startFace 660096; }\n"
+        " farfield { type patch; nFaces 3456; startFace 663552; }\n)\n")
+    assert classify(script) == "sphere"
+    (script / "constant" / "polyMesh" / "boundary").write_text(
+        "2\n(\n walls { type wall; }\n atmosphere { type patch; }\n)\n")
+    assert classify(script) == "other"
 
 
 def test_history_and_transcript_stats(tmp_path):
@@ -201,9 +212,10 @@ def test_continued_control_dict_on_one_line():
     text = ("FoamFile{version 2.0;format ascii;class dictionary;object controlDict;}\n"
             "application simpleFoam;startFrom startTime;startTime 0;stopAt endTime;endTime 1500;"
             "deltaT 1;\nwriteControl timeStep;writeInterval 500;purgeWrite 2;\n")
-    d = fd.parse(continued_control(text, 544, 300, steady=True))
-    assert (d["startFrom"], d["endTime"], d["writeInterval"], d["deltaT"]) == \
-        ("latestTime", "544", "300", "1")
+    d = fd.parse(continued_control(text.replace("purgeWrite 2;", "purgeWrite 2;writeFormat binary;"),
+                                   544, 300, steady=True))
+    assert (d["startFrom"], d["endTime"], d["writeInterval"], d["deltaT"], d["writeFormat"]) == \
+        ("latestTime", "544", "300", "1", "ascii")      # written as text, which the grader reads
 
 
 @pytest.mark.parametrize("relax, expected", [
@@ -238,3 +250,22 @@ def test_last_result_skips_a_time_left_from_an_earlier_run(tmp_path):
     os.utime(tmp_path / "204" / "U", (3000, 3000))        # a continued run: the largest is the last
     assert last_result(tmp_path, ["142", "204"]) == "204"
     assert last_result(tmp_path, []) is None
+
+
+@pytest.mark.parametrize("cmd, runs", [
+    ("docker run --rm img bash -c 'cd /runs/pitz_case && simpleFoam > log.simpleFoam 2>&1'", True),
+    ("blockMesh >/dev/null; simpleFoam 2>&1 | head -40", True),
+    ("cd /c && ./Allrun", True),
+    ("mpirun -np 4 simpleFoam -parallel > log", True),
+    ("/bin/zsh -lc 'docker run --rm img bash -c \"cd /r && icoFoam\"'", True),
+    ("tail -3 log.interFoam", False),
+    ("cat Allrun | tail -15", False),
+    ("cat > system/controlDict <<EOF\napplication simpleFoam;\nEOF", False),
+    ('ax.set_title("pitzDaily, kEpsilon, simpleFoam (12 225 cells)")', False),
+    ("ls $FOAM_TUTORIALS/incompressible/simpleFoam/pitzDaily", False),
+])
+def test_solver_started_in_the_shell(cmd, runs):
+    """The table of tool use counts the runs that started a solver with a shell command, not
+    those that only name it (a log file, a controlDict, a plot title)."""
+    from benchmark.summarize import SOLVER_CMD
+    assert bool(SOLVER_CMD.search(cmd)) == runs

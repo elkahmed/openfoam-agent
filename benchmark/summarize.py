@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics as st
 from pathlib import Path
 
@@ -286,6 +287,44 @@ def figures(grades: list[dict], conds: list[str], tasks: list) -> None:
     pl.save(fig, FIG / f"{PREFIX}_tasks")
 
 
+#: a solver started by a shell command: the solver's name where a command starts (after ;, &&, |,
+#: a quote or a bracket, or after mpirun, runApplication or foamJob), or a case's Allrun script
+SOLVER_CMD = re.compile(
+    r"(^|[;&|('\"]\s*|\n\s*|(?:mpirun|runApplication|runParallel|foamJob)\b[^;&|\n]*?\s)"
+    r"(simpleFoam|icoFoam|interFoam|pimpleFoam|foamRun)(?=\s|$|;|&|\||'|\"|\))"
+    r"|(^|[;&|('\"]\s*|\n\s*)(\./)?Allrun\b")
+
+
+def tool_use(run_dir: Path) -> dict:
+    """From the transcript of a run (Claude Code or Codex): was the Skill read, and how many
+    solver runs were started in the shell rather than with run_solver."""
+    out = {"skill_read": False, "shell_solver_runs": 0}
+    path = run_dir / "transcript.jsonl"
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        calls = []
+        item = ev.get("item") if ev.get("type") == "item.completed" else None
+        if isinstance(item, dict) and item.get("type") == "command_execution":   # Codex
+            calls.append(("shell", item.get("command") or ""))
+        msg = ev.get("message")
+        if isinstance(msg, dict):                                               # Claude Code
+            for b in msg.get("content") or []:
+                if isinstance(b, dict) and b.get("type") == "tool_use":
+                    inp = b.get("input") or {}
+                    calls.append((b.get("name", ""), inp.get("command", "") if b.get("name") == "Bash"
+                                  else json.dumps(inp)))
+        for name, cmd in calls:
+            out["skill_read"] |= name == "Skill" or "SKILL.md" in cmd
+            if name in ("shell", "Bash") and SOLVER_CMD.search(cmd) and "-postProcess" not in cmd:
+                out["shell_solver_runs"] += 1
+    return out
+
+
 def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) -> None:
     """The main comparison (Claude Code alone vs with the MCP server and Skill) for several
     models, or several versions of the tools: one table and one figure. Each group is a label
@@ -321,7 +360,9 @@ def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) ->
                 f"The same benchmark with several agents and models ({len(common)} tasks)",
                 "Fisher exact test on the runs and sign test on the tasks (ties left out): the "
                 "agent with the MCP server and Skill against the same agent and model alone. "
-                "The per-task columns compare the tasks solved.")
+                "The per-task columns compare the tasks solved.",
+                wrap={0: "2.6cm", 1: "2.3cm", 4: "1.6cm", 5: "1.3cm", 6: "1.3cm", 7: "1.3cm",
+                      8: "1.6cm", 9: "1.3cm"})
     # per task: runs solved by each agent and model, alone and with the MCP server and Skill
     head, body = ["task", "level"], []
     for label in groups:
@@ -337,7 +378,35 @@ def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) ->
     write_table(f"{PREFIX}_models_by_task", head, body,
                 "Runs that solved each task, by agent and model",
                 "alone: the agent with its own tools; with MCP + Skill: plus our MCP server and "
-                "Skill.")
+                "Skill.", wrap={i: "1.6cm" for i in range(2, len(head))})
+    # how each agent used the tools, with the MCP server and Skill: one column per agent
+    metrics = ["runs", "Skill read", "check_convergence called",
+               "solver started in the shell (runs)", "these runs: solved",
+               "these runs: false convergence claims", "solver only through run_solver (runs)",
+               "these runs: solved", "these runs: false convergence claims",
+               "shell calls per run", "failed tool calls per run", "output tokens per run"]
+    cols = []
+    for label, gs in groups.items():
+        cg = [g for g in gs if g["condition"] == "mcp" and g["task"] in common]
+        use = [tool_use(Path(g["_dir"])) for g in cg]
+        shell = [g for g, u in zip(cg, use) if u["shell_solver_runs"]]
+        tool = [g for g, u in zip(cg, use) if not u["shell_solver_runs"]]
+        cols.append([len(cg), sum(u["skill_read"] for u in use),
+                     sum(bool(g.get("tool_calls_by_name", {}).get(
+                         "mcp__openfoam__check_convergence")) for g in cg),
+                     len(shell), sum(bool(g["success"]) for g in shell),
+                     sum(bool(g["false_convergence_claim"]) for g in shell),
+                     len(tool), sum(bool(g["success"]) for g in tool),
+                     sum(bool(g["false_convergence_claim"]) for g in tool),
+                     mean([sum(v for k, v in g.get("tool_calls_by_name", {}).items()
+                               if k in ("Bash", "shell")) for g in cg]),
+                     mean([g.get("tool_errors") for g in cg]),
+                     mean([(g.get("usage") or {}).get("output_tokens") for g in cg])])
+    write_table(f"{PREFIX}_models_tools", [""] + list(groups),
+                [[m] + [c[i] for c in cols] for i, m in enumerate(metrics)],
+                "How each agent used the tools, with the MCP server and Skill",
+                "From the transcripts. A run counts as \"solver started in the shell\" if it "
+                "started simpleFoam, icoFoam or interFoam with a shell command at least once.")
     labels = list(groups)
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.9))
     x = np.arange(len(labels))
@@ -383,7 +452,8 @@ def main(argv=None) -> None:
         groups = {}
         for spec in map(str, args.paths):
             label, _, folders = spec.partition("=")     # several folders joined by "+"
-            groups[label] = [json.loads(p.read_text()) for folder in folders.split("+")
+            groups[label] = [dict(json.loads(p.read_text()), _dir=str(p.parent))
+                             for folder in folders.split("+")
                              for p in sorted(Path(folder).rglob("grade.json"))]
         OUT.mkdir(parents=True, exist_ok=True)
         models(groups, set(args.tasks) if args.tasks else None)

@@ -72,6 +72,10 @@ def classify(case: Path) -> str:
     shm = case / "system" / "snappyHexMeshDict"
     if "sphere" in (text + (shm.read_text(errors="replace") if shm.exists() else "")).lower():
         return "sphere"
+    # a mesh written without blockMesh or snappyHexMesh (by a script): a patch named sphere
+    bnd = case / "constant" / "polyMesh" / "boundary"
+    if bnd.exists() and re.search(r"(?<![a-z])sphere", bnd.read_text(errors="replace").lower()):
+        return "sphere"
     return "other"
 
 
@@ -245,6 +249,13 @@ def _scratch_copy(case: Path, latest: str, tmp: Path) -> str:
     for part in ("system", "constant", latest):
         shutil.copytree(case / part, dst / part)
     (dst / "case.json").write_text(json.dumps({"template": "pitzDaily"}))
+    ctl = dst / "system" / "controlDict"
+    text = ctl.read_text(errors="replace") if ctl.exists() else ""
+    if re.search(r"\bwriteFormat\s+binary\s*;", text):
+        # the grader reads fields as text: convert the copy of a case written in binary
+        ctl.write_text(fd.set_entry(text, "writeFormat", "ascii"))
+        docker.run(f"foamFormatConvert -time {latest} > log.convert 2>&1", case=name, root=tmp,
+                   timeout=1800)
     return name
 
 
@@ -434,11 +445,12 @@ def _sphere_forces(dst: Path, name: str, app: str, tmp: Path, geo: dict) -> tupl
 
 
 def continued_control(text: str, end: float, interval: float, steady: bool) -> str:
-    """controlDict of a run continued from its latest time to `end`, writing once at the end;
-    the dictionary parser edits it whatever its layout (agents write some on one line)."""
+    """controlDict of a run continued from its latest time to `end`, writing once at the end,
+    as text; the dictionary parser edits it whatever its layout (agents write some on one
+    line)."""
     for key, value in (("startFrom", "latestTime"), ("endTime", f"{end:g}"), ("stopAt", "endTime"),
                        ("writeControl", "timeStep" if steady else "adjustableRunTime"),
-                       ("writeInterval", f"{interval:g}")):
+                       ("writeInterval", f"{interval:g}"), ("writeFormat", "ascii")):
         text = fd.set_entry(text, key, value)
     return text
 
@@ -729,9 +741,14 @@ def grade_run(run: Path, tmp: Path) -> dict:
             for s in cands:
                 r = ref_for(s)
                 if r and s.get("x_r_over_h") and s.get("cp") is not None:
-                    err = max(abs(s["x_r_over_h"] / r["x_r_over_h"] - 1),
-                              abs(s["cp"] / r["cp"] - 1))
+                    err_x, err_cp = (abs(s["x_r_over_h"] / r["x_r_over_h"] - 1),
+                                     abs(s["cp"] / r["cp"] - 1))
+                    # C_p depends on the relaxation factor of U (by 1.3 % from 0.9 to 0.5),
+                    # x_r by less than 0.1 %: with another factor, x_r alone says whether the
+                    # result is right, and the continued run whether it has settled
+                    err = err_x if relaxation_differs(s, r) else max(err_x, err_cp)
                     s["error_vs_reference"] = err
+                    s["cp_error_vs_reference"] = err_cp
                     if best is None or err < best["error_vs_reference"]:
                         best = s
             best = best or (cands[0] if cands else None)
