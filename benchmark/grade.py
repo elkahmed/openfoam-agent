@@ -344,6 +344,16 @@ def _sphere_forces(dst: Path, name: str, app: str, tmp: Path, geo: dict) -> tupl
     return force, axis
 
 
+def continued_control(text: str, end: float, interval: float, steady: bool) -> str:
+    """controlDict of a run continued from its latest time to `end`, writing once at the end;
+    the dictionary parser edits it whatever its layout (agents write some on one line)."""
+    for key, value in (("startFrom", "latestTime"), ("endTime", f"{end:g}"), ("stopAt", "endTime"),
+                       ("writeControl", "timeStep" if steady else "adjustableRunTime"),
+                       ("writeInterval", f"{interval:g}")):
+        text = fd.set_entry(text, key, value)
+    return text
+
+
 def sphere_metrics(case: Path, s: dict, tmp: Path) -> dict:
     """Drag coefficient and wake length of a sphere case, recomputed from the final fields
     (forces function object on the wall patches; diameter and centre measured on the mesh), then
@@ -388,12 +398,9 @@ def sphere_metrics(case: Path, s: dict, tmp: Path) -> dict:
     dt = s.get("delta_t") or 1.0
     steady = "steadyState" in (dst / "system" / "fvSchemes").read_text(errors="replace")
     end = float(t) + (SPHERE_CONTINUE * dt if steady else 0.2 * float(t))
-    for key, value in (("startFrom", "latestTime"), ("endTime", f"{end:g}"), ("stopAt", "endTime"),
-                       ("writeControl", "timeStep" if steady else "adjustableRunTime"),
-                       ("writeInterval", f"{SPHERE_CONTINUE if steady else end - float(t):g}")):
-        ctext = re.sub(rf"(^|\n)(\s*{key}\s+)[^;]*;", rf"\g<1>\g<2>{value};", ctext, count=1)
-    cdict.write_text(ctext)
-    docker.run(f"{app} > log.continue 2>&1", case=name, root=tmp, timeout=3600)
+    cdict.write_text(continued_control(ctext, end, SPHERE_CONTINUE if steady else end - float(t),
+                                       steady))
+    docker.run(f"{app} > log.continue 2>&1", case=name, root=tmp, timeout=4 * 3600)  # fine meshes
     later = time_dirs(dst)[-1]
     if later != t:
         force2, _ = _sphere_forces(dst, name, app, tmp, geo)

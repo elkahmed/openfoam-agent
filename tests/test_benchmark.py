@@ -191,3 +191,16 @@ def test_short_run_root_cause(answer, named):
     from benchmark.workspace import get_task
     keys = get_task("L3-short")["expect"]["root_cause"]
     assert any(k.lower() in answer.lower() for k in keys) == named
+
+
+def test_continued_control_dict_on_one_line():
+    """An agent wrote its controlDict on one line: the continued run must still start from the
+    latest time (it restarted from 0 and failed, so the grader could not check the run)."""
+    from benchmark.grade import continued_control
+    from openfoam_agent import foamdict as fd
+    text = ("FoamFile{version 2.0;format ascii;class dictionary;object controlDict;}\n"
+            "application simpleFoam;startFrom startTime;startTime 0;stopAt endTime;endTime 1500;"
+            "deltaT 1;\nwriteControl timeStep;writeInterval 500;purgeWrite 2;\n")
+    d = fd.parse(continued_control(text, 544, 300, steady=True))
+    assert (d["startFrom"], d["endTime"], d["writeInterval"], d["deltaT"]) == \
+        ("latestTime", "544", "300", "1")
