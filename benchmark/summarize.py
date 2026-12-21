@@ -325,6 +325,14 @@ def tool_use(run_dir: Path) -> dict:
     return out
 
 
+def executed(g: dict) -> bool:
+    """Success as a run-based measure counts it: every case that the task asks for was set up
+    with the requested parameters and ran to a result on disk, whether or not that result is
+    right or converged."""
+    set_up = [v for k, v in (g.get("criteria") or {}).items() if k.endswith("_set_up")]
+    return bool(set_up) and all(set_up)
+
+
 def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) -> None:
     """The main comparison (Claude Code alone vs with the MCP server and Skill) for several
     models, or several versions of the tools: one table and one figure. Each group is a label
@@ -363,6 +371,25 @@ def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) ->
                 "The per-task columns compare the tasks solved.",
                 wrap={0: "2.6cm", 1: "2.3cm", 4: "1.6cm", 5: "1.3cm", 6: "1.3cm", 7: "1.3cm",
                       8: "1.6cm", 9: "1.3cm"})
+    # success counted from the runs alone (every requested case ran) against our criteria
+    body = []
+    for label, gs in groups.items():
+        for c in ("baseline", "mcp"):
+            cg = [g for g in gs if g["condition"] == c and g["task"] in common]
+            ran = [g for g in cg if executed(g)]
+            missed = [g for g in ran if not g["success"]]
+            body.append([label, "with MCP server + Skill" if c == "mcp" else "alone", len(cg),
+                         len(ran), sum(bool(g["success"]) for g in cg), len(missed),
+                         sum(bool(g["false_convergence_claim"]) for g in missed)])
+    write_table(f"{PREFIX}_models_execution",
+                ["agent and model", "configuration", "runs", "every requested case ran",
+                 "solved", "ran but not solved", "these runs: false convergence claims"], body,
+                "Runs that ran every requested case, against runs that solved the task",
+                "Every requested case ran: each case the task asks for was set up with the "
+                "requested parameters and has a result on disk, right or wrong, converged or "
+                "not. Solved: every criterion of the task met (result within 2 % of the "
+                "converged reference, converged, convergence stated truthfully, cause named).",
+                wrap={0: "2.6cm", 1: "2.3cm", 3: "1.8cm", 5: "1.6cm", 6: "2.2cm"})
     # per task: runs solved by each agent and model, alone and with the MCP server and Skill
     head, body = ["task", "level"], []
     for label in groups:

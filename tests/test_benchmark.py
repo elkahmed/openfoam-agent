@@ -269,3 +269,14 @@ def test_solver_started_in_the_shell(cmd, runs):
     those that only name it (a log file, a controlDict, a plot title)."""
     from benchmark.summarize import SOLVER_CMD
     assert bool(SOLVER_CMD.search(cmd)) == runs
+
+
+def test_execution_success_counts_the_cases_that_ran():
+    """A run-based success (every requested case set up and run to a result) ignores whether
+    the result is right or converged; a run with no case to match counts as not run."""
+    from benchmark.summarize import executed
+    assert executed({"criteria": {"case1_set_up": True, "case1_result_correct": False,
+                                  "result_converged": False}})
+    assert not executed({"criteria": {"case1_set_up": True, "case2_set_up": False}})
+    assert not executed({"criteria": {"convergence_stated": True}})
+    assert not executed({})
