@@ -5,7 +5,7 @@ REPS   ?= 1
 JOBS   ?= 3
 CONDITIONS ?= baseline mcp mcp_only skill_only
 
-.PHONY: setup image test test-fast server studies figures references oracle bench grade archive summary clean
+.PHONY: setup image test test-fast server cases studies figures references oracle bench grade archive summary clean
 
 setup:            ## create the virtual environment: pinned dependencies, then the package
 	python3 -m venv .venv && $(PY) -m pip install -q -r requirements.txt && $(PY) -m pip install -q --no-deps -e .
@@ -21,6 +21,9 @@ test-fast:        ## tests that do not need Docker
 
 server:           ## run the MCP server on stdio (normally started by the agent)
 	$(PY) -m openfoam_agent.server
+
+cases:            ## rewrite the ready-to-run cases in cases/ from the templates
+	$(PY) cases/export.py
 
 studies:          ## run every CFD study (24 cases, about 20 min with 6 in parallel)
 	$(PY) -m studies.run_studies -j 6

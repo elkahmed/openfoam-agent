@@ -13,6 +13,7 @@ from pathlib import Path
 from . import config, docker, history
 from . import foamdict as fd
 from .errors import FoamAgentError, FoamSyntaxError
+from .physics import plausibility
 from .templates import TEMPLATES, get_template, load_meta, save_meta, _blocks
 
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
@@ -386,6 +387,7 @@ def inspect_case(name: str) -> dict:
     if meta.get("template") in TEMPLATES:
         out["parameters"] = current_parameters(name)
     out["problems_found"] = problems
+    out["plausibility_warnings"] = plausibility(path)["warnings"]
     last = history.read(name, last=5)
     out["recent_history"] = [{k: e[k] for k in ("time", "action") if k in e} for e in last]
     return out

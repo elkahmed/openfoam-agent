@@ -26,13 +26,16 @@ A run that completes is NOT necessarily converged: always call check_convergence
 residuals, mass conservation (imbalance <= {MASS_IMBALANCE_MAX_PCT} %) and that the key
 quantity changes by less than {KEY_QUANTITY_REL_TOL:.0%} at the end of the run. Verdicts:
 CONVERGED; CONVERGED WITH WARNINGS (residuals above tolerance but the solution no longer
-changes: report the results with the warning); NOT CONVERGED (do not report as valid: apply
-the advice of the failed checks, e.g. a tighter residual_tolerance or more iterations, and run
-again). Use these tools rather than shell commands to edit, mesh and run cases.
-If a step fails: read the error, inspect_case (its problems_found list), fix the case
-(configure_case, set_boundary_condition, set_parameter, edit_case_file, restore_from_template)
-and run again; at most {MAX_ATTEMPTS} attempts. Never report results of a run that did not
-converge as valid."""
+changes, or a physical setting that differs from the template, such as the direction of
+gravity: report the results with the warning, and say whether the setting is intended);
+NOT CONVERGED (do not report as valid: apply the advice of the failed checks, e.g. a tighter
+residual_tolerance or more iterations, and run again). Use these tools rather than shell
+commands to edit, mesh and run cases.
+If a step fails: read the error, inspect_case (its problems_found and plausibility_warnings),
+fix the case (configure_case, set_boundary_condition, set_parameter, edit_case_file,
+restore_from_template) and run again. A case may be run at most {MAX_ATTEMPTS} times without a
+converged result: run_solver then refuses, and you must report what you tried. Never report
+results of a run that did not converge as valid."""
 
 mcp = MCPServer("openfoam", instructions=INSTRUCTIONS)
 
@@ -81,8 +84,9 @@ def list_cases() -> list:
 @tool
 def inspect_case(name: str) -> dict:
     """Read a case: files, solver, parameters (with derived Reynolds number), boundary
-    conditions per field and patch, mesh, numerics, and problems_found (syntax errors,
-    missing files, patch-name mismatches...) detected without running anything."""
+    conditions per field and patch, mesh, numerics, problems_found (syntax errors, missing
+    files, patch-name mismatches...) and plausibility_warnings (physical settings that differ
+    from the template: gravity, inflow direction, fluid properties), without running anything."""
     return case.inspect_case(name)
 
 
@@ -141,8 +145,10 @@ def generate_mesh(name: str) -> dict:
 @tool
 def run_solver(name: str) -> dict:
     """Run the solver of the case (controlDict 'application'); previous results are removed.
-    Returns status (completed / crashed), fatal errors and the end of the log when it fails.
-    Completed does not mean converged: call check_convergence next."""
+    Returns status (completed / crashed), fatal errors and the end of the log when it fails, and
+    the attempt number. Completed does not mean converged: call check_convergence next.
+    Retries are bounded: a case that has been run 3 times without a converged result is
+    not run again."""
     return run.run_solver(name)
 
 
@@ -173,7 +179,8 @@ def check_key_quantities(name: str) -> dict:
 def check_convergence(name: str) -> dict:
     """Overall verdict before any report: solver finished cleanly, residuals, mass
     conservation, key quantity stable (and Courant number for transient runs). Each failed
-    check comes with advice on what to change."""
+    check comes with advice on what to change. Physical settings that differ from the template
+    (plausibility) are reported as warnings."""
     return checks.check_convergence(name)
 
 

@@ -25,8 +25,10 @@ can do it, and never run OpenFOAM outside the tools.
 1. `create_case(name, template, parameters)`: use a new, descriptive name per variant
    (e.g. `pitz_U15`). For steady pitzDaily runs, set `residual_tolerance` to 1e-4: the
    tutorial default (1e-3) stops the solver while the pressure difference still drifts.
-2. `inspect_case`: read `problems_found`, the boundary conditions and the derived values.
-   Fix every problem before meshing.
+2. `inspect_case`: read `problems_found`, `plausibility_warnings`, the boundary conditions and
+   the derived values. Fix every problem before meshing; fix a plausibility warning (a physical
+   setting that differs from the template, such as the direction of gravity) unless the user
+   asked for that setting.
 3. `generate_mesh`: check `ok`, the cell count and the quality metrics.
 4. `run_solver`: `completed` only means the solver stopped without crashing.
 5. `check_convergence`: the verdict decides whether results can be reported. It checks:
@@ -36,7 +38,8 @@ can do it, and never run OpenFOAM outside the tools.
    - CONVERGED: report the results.
    - CONVERGED WITH WARNINGS: residuals stay above the tolerance but dropped by 2+ orders
      of magnitude while the key quantity and mass balance show the solution no longer
-     changes. Report the results and state the warning.
+     changes, or a physical setting differs from the template. Report the results, state the
+     warning and, for a physical setting, whether it is intended.
    - NOT CONVERGED: fix and run again (section 3); never report these results as valid.
 6. Results: `compute_reattachment` (pitzDaily), `export_results` (png, csv; vtk on request).
 7. `write_report(name, request, conclusions)`: pass the user's request and your own
@@ -57,10 +60,12 @@ Read the tool error or the failed check and its `advice` first. Then:
 | key quantity still changing, end time reached | run too short | increase `max_iterations` (steady) or `end_time` (transient) |
 | residuals flat and key quantity oscillating (e.g. pitzDaily below 7.5 m/s) | SIMPLE iterations do not settle | `configure_case` `relaxation_factor` 0.7 and `max_iterations` 5000; do not go lower (with 0.5 the residuals drop below the tolerance while the solution still drifts); if it persists, report the mean and the oscillation amplitude |
 | mass imbalance > 0.1 % | not converged, or wrong boundary condition | check inlet/outlet conditions, run longer |
+| `plausibility_warnings`: gravity, inflow direction or fluid properties differ from the template | wrong sign, wrong axis or swapped values | `restore_from_template` (`constant/g`, `constant/transportProperties`) or `set_boundary_condition` on the inlet, unless the user asked for that setting |
 
 After each fix, run `inspect_case` again, then mesh (if the mesh changed) and solve.
 Use `get_run_history` to remember what was already tried. If three attempts fail, stop and
-report what was tried, the evidence, and what you would try next.
+report what was tried, the evidence, and what you would try next: `run_solver` refuses a fourth
+run of a case that has not converged.
 
 ## 4. Studies (several cases)
 
@@ -70,6 +75,9 @@ report what was tried, the evidence, and what you would try next.
   pressure-rise coefficient (p_out - p_in) / (0.5 U^2)), and comment on the trend.
 
 ## 5. Physical sanity checks before reporting
+
+`inspect_case` and `check_convergence` compare gravity, the inflow direction and the fluid
+properties with the template (`plausibility_warnings`). The checks below go further:
 
 - pitzDaily: one recirculation zone behind the step; x_r of a few step heights (order 5 to 8 h
   for turbulent backward-facing steps). Pressure rises through the expansion, so

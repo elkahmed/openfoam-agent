@@ -1,0 +1,29 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Monitors added by openfoam_agent. They are written at every iteration or
+  time step and read by the automatic checks (key quantities, mass balance).
+\*---------------------------------------------------------------------------*/
+waterVolume
+{
+    type            volFieldValue;
+    libs            (fieldFunctionObjects);
+    regionType      all;
+    operation       volIntegrate;
+    fields          (alpha.water);
+    writeFields     false;
+    log             false;
+    writeControl    timeStep;
+    writeInterval   1;
+}
+waterOutflow
+{
+    type            surfaceFieldValue;
+    libs            (fieldFunctionObjects);
+    regionType      patch;
+    name            atmosphere;
+    operation       sum;
+    fields          (alphaPhi0.water);
+    writeFields     false;
+    log             false;
+    writeControl    timeStep;
+    writeInterval   1;
+}

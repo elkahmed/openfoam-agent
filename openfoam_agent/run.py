@@ -5,7 +5,7 @@ import re
 import shutil
 import time
 
-from . import docker, history
+from . import config, docker, history
 from . import foamdict as fd
 from .case import case_dir, _time_dirs
 from .errors import FoamAgentError, FoamSyntaxError
@@ -64,11 +64,36 @@ def _clean_results(path) -> None:
             shutil.rmtree(path / d)
 
 
-def run_solver(name: str, timeout_s: float = 3600) -> dict:
+def attempts_without_convergence(name: str) -> int:
+    """Runs of the case since it was created or since its last converged verdict (from the
+    run history: CONVERGED and CONVERGED WITH WARNINGS both count as converged)."""
+    n = 0
+    for e in history.read(name):
+        if e["action"] == "create_case" or (e["action"] == "check_convergence"
+                                            and e.get("converged")):
+            n = 0
+        elif e["action"] == "run_solver":
+            n += 1
+    return n
+
+
+def run_solver(name: str, timeout_s: float = 3600,
+               max_attempts: int | None = config.MAX_ATTEMPTS) -> dict:
     """Run the solver named in system/controlDict (application). Previous results are removed.
 
-    A run that completes is not necessarily converged: call check_convergence afterwards."""
+    A run that completes is not necessarily converged: call check_convergence afterwards.
+    Retries are bounded: after `max_attempts` runs without a converged result, the case is not
+    run again (None removes the limit, for scripts; the MCP tool always applies it)."""
     path = case_dir(name)
+    used = attempts_without_convergence(name)
+    if max_attempts is not None and used >= max_attempts:
+        history.record(name, "run_refused", attempts=used, max_attempts=max_attempts)
+        raise FoamAgentError(
+            f"run refused: case '{name}' was already run {used} times without a converged "
+            f"result (limit: {max_attempts} attempts). Stop retrying and report to the user what "
+            f"you tried (get_run_history), what the last check_convergence said, and what you "
+            f"would try next. Make another attempt only if the user asks for it, in a new case "
+            f"(create_case).")
     if not (path / "constant/polyMesh/faces").exists():
         raise FoamAgentError("there is no mesh: call generate_mesh first")
     try:
@@ -87,7 +112,8 @@ def run_solver(name: str, timeout_s: float = 3600) -> dict:
     rc = int(m.group(1)) if m else proc.returncode
     logpath = path / f"log.{app}"
     log = parse_solver_log(logpath) if logpath.exists() else None
-    out: dict = {"case": name, "solver": app, "returncode": rc, "wall_time_s": wall}
+    out: dict = {"case": name, "solver": app, "returncode": rc, "wall_time_s": wall,
+                 "attempt": used + 1, "max_attempts": max_attempts}
     if log is None:
         out.update(status="failed", errors=[proc.stderr[-1000:]])
     else:

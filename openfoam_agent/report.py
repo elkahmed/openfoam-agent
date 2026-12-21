@@ -137,7 +137,18 @@ def write_report(name: str, request: str | None = None, conclusions: str | None 
             detail += f"; {c['warning']}"
         L.append(f"| {c['check']} | {status} | {detail} |")
     L.append("")
+    phys = conv.get("plausibility") or {}
+    if phys.get("warnings"):
+        L.append("**Physical plausibility: the settings below differ from the template.**\n")
+        L += [f"- {w}" for w in phys["warnings"]]
+        L.append("")
+    elif phys.get("checked"):
+        L.append(f"**Physical plausibility:** no warning ({', '.join(phys['checked'])} compared "
+                 f"with the template).\n")
     L.append("## Limitations and possible improvements\n")
+    if phys.get("warnings"):
+        L.append("- Some physical settings differ from the template (see the plausibility "
+                 "warnings above): the results describe that set-up, not the tutorial's.")
     for item in _LIMITS.get(meta.get("template"), []):
         L.append(f"- {item}")
     if meta.get("template") == "pitzDaily" and conv["converged"]:

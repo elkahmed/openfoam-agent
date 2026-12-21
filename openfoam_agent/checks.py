@@ -7,6 +7,9 @@ check_convergence() combines four questions:
 3. Conservation: inflow = outflow (open domains), small continuity errors
    (closed domains) or constant water volume (two-phase).
 4. Key quantities (inlet-outlet pressure difference, probe velocity) no longer change.
+It also reports the physical plausibility warnings of physics.py (gravity, inflow direction,
+fluid properties): they do not change whether the run converged, but turn CONVERGED into
+CONVERGED WITH WARNINGS, so that the agent says whether the setting is intended.
 """
 from __future__ import annotations
 
@@ -16,7 +19,7 @@ import re
 
 import numpy as np
 
-from . import config, docker, history
+from . import config, docker, history, physics
 from . import foamdict as fd
 from .case import case_dir
 from .errors import FoamAgentError, FoamSyntaxError
@@ -414,6 +417,8 @@ def check_convergence(name: str) -> dict:
                              "orders of magnitude, but the key quantity is stable and mass is "
                              "conserved: the solution no longer changes")
             warnings.append(rc["warning"])
+    plausibility = physics.plausibility(path)
+    warnings += plausibility["warnings"]
     converged = all(c["passed"] for c in checks)
     failed = [c["check"] for c in checks if not c["passed"]]
     if converged and warnings:
@@ -422,9 +427,12 @@ def check_convergence(name: str) -> dict:
         verdict = "CONVERGED: all checks passed"
     else:
         verdict = "NOT CONVERGED: failed checks: " + ", ".join(failed)
+        if warnings:
+            verdict += ". Warnings: " + "; ".join(warnings)
     out = {"case": name, "converged": converged, "verdict": verdict, "checks": checks,
-           "warnings": warnings}
+           "warnings": warnings, "plausibility": plausibility}
     (path / "results").mkdir(exist_ok=True)
     (path / "results" / "checks.json").write_text(json.dumps(out, indent=2, default=float))
-    history.record(name, "check_convergence", converged=converged, failed=failed)
+    history.record(name, "check_convergence", converged=converged, failed=failed,
+                   plausibility_warnings=len(plausibility["warnings"]))
     return out

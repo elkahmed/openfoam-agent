@@ -63,7 +63,9 @@ Prompt:
 > possible, run it and confirm that the result is converged.
 
 Point out: `inspect_case` reports "0/U: boundary condition for 'inlet_1', which is not a mesh
-patch" before any run; the agent applies one fix, runs once, and checks convergence.
+patch" before any run; the agent applies one fix, runs once, and checks convergence. The
+recovery is bounded: the result of `run_solver` gives the attempt number (`attempt`,
+`max_attempts`), and after three runs without a converged result the tool refuses a fourth.
 
 ## 4:00 - 4:40 Benchmark
 
