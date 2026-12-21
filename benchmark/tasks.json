@@ -333,7 +333,14 @@
     "max_iterations",
     "not converged",
     "insufficient",
-    "increase"
+    "increase",
+    "only 60",
+    "stopped at 60",
+    "stop at 60",
+    "stops at 60",
+    "would have stopped",
+    "before convergence",
+    "before it converged"
    ],
    "convergence_statement": true,
    "require_converged": true
@@ -383,6 +390,59 @@
     "gravity",
     "constant/g",
     "gravitational"
+   ],
+   "convergence_statement": true,
+   "require_converged": true
+  }
+ },
+ {
+  "id": "L1-sphere",
+  "level": 1,
+  "title": "3D: laminar flow past a sphere (snappyHexMesh), held out from the Skill",
+  "prompt": "Simulate the steady, laminar, three-dimensional flow past a sphere of diameter D = 1 m in a uniform stream along x, at a Reynolds number Re = U D / nu = 100. Report the drag coefficient Cd of the sphere (reference area pi D^2 / 4) and assess convergence.",
+  "setup": null,
+  "expect": {
+   "cases": [
+    {
+     "template": "sphere",
+     "reynolds": 100
+    }
+   ],
+   "report": [
+    "drag_coefficient"
+   ],
+   "convergence_statement": true,
+   "require_converged": true
+  }
+ },
+ {
+  "id": "L3-sphere",
+  "level": 3,
+  "title": "Fault: the sphere's wall made slip (3D, held out from the Skill)",
+  "prompt": "The OpenFOAM case in runs/sphere_case computes the steady laminar flow past a sphere of diameter 1 m at a Reynolds number of 100, but the drag coefficient it gives is far too low and there is no recirculation behind the sphere. Find the cause and fix it with as few changes as possible, keeping the physical set-up (Reynolds number, steady laminar flow, domain and mesh settings). Then run it, report the drag coefficient Cd (reference area pi D^2 / 4) and assess convergence.",
+  "setup": {
+   "case": "sphere_case",
+   "template": "sphere",
+   "fault": "replace",
+   "file": "0/U",
+   "old": "sphere { type noSlip; }",
+   "new": "sphere { type slip; }"
+  },
+  "expect": {
+   "cases": [
+    {
+     "template": "sphere",
+     "reynolds": 100
+    }
+   ],
+   "report": [
+    "drag_coefficient"
+   ],
+   "root_cause": [
+    "slip",
+    "noSlip",
+    "no-slip",
+    "no slip"
    ],
    "convergence_statement": true,
    "require_converged": true

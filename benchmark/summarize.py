@@ -2,6 +2,7 @@
 
     python -m benchmark.summarize /private/tmp/openfoam_bench/haiku [more folders]
     python -m benchmark.summarize --validation /private/tmp/openfoam_bench/oracle
+    python -m benchmark.summarize --models "Haiku 5.5=<folder>" "Sonnet 5.5=<folder>" ...
 
 Writes results/tables/experiment_*.{csv,md,tex}, results/figures/experiment_*.{png,pdf} and
 results/experiment/grades.json (all grades, for the report).
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics as st
 from pathlib import Path
 
@@ -27,6 +29,13 @@ LABEL = {"baseline": "Claude Code alone", "skill_only": "Claude Code + Skill",
 COLOR = {"baseline": "#9c9c9c", "skill_only": pl.SERIES[1], "mcp_only": pl.SERIES[2],
          "mcp": pl.SERIES[0], "oracle": pl.SERIES[3]}
 ORDER = ("baseline", "skill_only", "mcp_only", "mcp", "oracle")
+#: prefix of the tables, figures and JSON files written (--prefix): "experiment" for the first
+#: experiment, another name for a later one, so that the first one's files are kept
+PREFIX = "experiment"
+
+
+def json_name(name: str) -> str:
+    return f"{name}.json" if PREFIX == "experiment" else f"{PREFIX}_{name}.json"
 #: (A, B, what A vs B measures): the main comparison, then the ablation
 COMPARISONS = (("mcp", "baseline", "MCP server and Skill vs Claude Code alone"),
                ("mcp_only", "baseline", "MCP server alone vs Claude Code alone"),
@@ -129,7 +138,7 @@ def tables(grades: list[dict], conds: list[str], tasks: list, models: list[str])
                          mean([g.get("turns") for g in gs]), mean([g.get("tool_calls") for g in gs]),
                          mean([g.get("solver_runs") for g in gs]),
                          mean([g.get("wall_time_s") for g in gs]), mean([g.get("cost_usd") for g in gs])])
-    write_table("experiment_by_task",
+    write_table(f"{PREFIX}_by_task",
                 ["task", "level", "agent", "runs", "success rate", "mean score",
                  "false convergence claims", "turns", "tool calls", "solver runs", "wall time (s)",
                  "cost (USD)"], rows,
@@ -164,12 +173,12 @@ def tables(grades: list[dict], conds: list[str], tasks: list, models: list[str])
                  f"{s['sign_test_p']:.2g}); they give fewer false convergence claims on {tf[0]} "
                  f"tasks, more on {tf[1]} and as many on {tf[2]} (p = {f['sign_test_p']:.2g}).")
     if comps:
-        (OUT / "tests.json").write_text(json.dumps(
+        (OUT / json_name("tests")).write_text(json.dumps(
             {"comparisons": [{"a": a, "b": b, "what": what, **t} for a, b, what, t in comps],
              **({"success": comps[0][3]["success"],
                  "false_convergence_claim": comps[0][3]["false_convergence_claim"]}
                 if comps[0][:2] == ("mcp", "baseline") else {})}, indent=1))
-    write_table("experiment_by_level",
+    write_table(f"{PREFIX}_by_level",
                 ["level", "agent", "runs", "success rate", "mean score", "false convergence claims",
                  "wall time (s)", "cost (USD)"], lrows,
                 f"Agent benchmark per level ({', '.join(models)})", notes)
@@ -183,7 +192,7 @@ def tables(grades: list[dict], conds: list[str], tasks: list, models: list[str])
                 arows.append([what if key == "success" else "", measure,
                               f"{r[a][0]}/{sum(r[a])}", f"{r[b][0]}/{sum(r[b])}", r["fisher_p"],
                               " / ".join(str(n) for n in r[name]), r["sign_test_p"]])
-        write_table("experiment_ablation",
+        write_table(f"{PREFIX}_ablation",
                     ["comparison (A vs B)", "measure", "runs A", "runs B", "Fisher p (runs)",
                      "tasks where A is better / worse / equal", "sign test p (tasks)"], arows,
                     f"What the MCP server and the Skill each bring ({', '.join(models)})",
@@ -223,7 +232,7 @@ def figures(grades: list[dict], conds: list[str], tasks: list) -> None:
     fig.legend(loc="upper left", ncol=len(conds), bbox_to_anchor=(0.01, 1.0), frameon=False,
                fontsize=8)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    pl.save(fig, FIG / "experiment_success")
+    pl.save(fig, FIG / f"{PREFIX}_success")
     # per-task score, dot plot
     ids = [t[1] for t in tasks]
     fig, ax = plt.subplots(figsize=(6.4, 0.5 * len(ids) + 1.2))
@@ -242,7 +251,7 @@ def figures(grades: list[dict], conds: list[str], tasks: list) -> None:
     ax.grid(axis="y", visible=False)
     ax.legend(loc="lower left", ncol=2 if len(conds) > 2 else len(conds), bbox_to_anchor=(0, 1.0))
     fig.tight_layout()
-    pl.save(fig, FIG / "experiment_scores")
+    pl.save(fig, FIG / f"{PREFIX}_scores")
     if len(conds) < 3:
         return
     # runs that solved each task, per configuration: one cell per task and configuration
@@ -275,7 +284,154 @@ def figures(grades: list[dict], conds: list[str], tasks: list) -> None:
         side.set_visible(False)
     ax.set_title("Runs that solved each task", loc="left", pad=28)
     fig.tight_layout()
-    pl.save(fig, FIG / "experiment_tasks")
+    pl.save(fig, FIG / f"{PREFIX}_tasks")
+
+
+#: a solver started by a shell command: the solver's name where a command starts (after ;, &&, |,
+#: a quote or a bracket, or after mpirun, runApplication or foamJob), or a case's Allrun script
+SOLVER_CMD = re.compile(
+    r"(^|[;&|('\"]\s*|\n\s*|(?:mpirun|runApplication|runParallel|foamJob)\b[^;&|\n]*?\s)"
+    r"(simpleFoam|icoFoam|interFoam|pimpleFoam|foamRun)(?=\s|$|;|&|\||'|\"|\))"
+    r"|(^|[;&|('\"]\s*|\n\s*)(\./)?Allrun\b")
+
+
+def tool_use(run_dir: Path) -> dict:
+    """From the transcript of a run (Claude Code or Codex): was the Skill read, and how many
+    solver runs were started in the shell rather than with run_solver."""
+    out = {"skill_read": False, "shell_solver_runs": 0}
+    path = run_dir / "transcript.jsonl"
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        calls = []
+        item = ev.get("item") if ev.get("type") == "item.completed" else None
+        if isinstance(item, dict) and item.get("type") == "command_execution":   # Codex
+            calls.append(("shell", item.get("command") or ""))
+        msg = ev.get("message")
+        if isinstance(msg, dict):                                               # Claude Code
+            for b in msg.get("content") or []:
+                if isinstance(b, dict) and b.get("type") == "tool_use":
+                    inp = b.get("input") or {}
+                    calls.append((b.get("name", ""), inp.get("command", "") if b.get("name") == "Bash"
+                                  else json.dumps(inp)))
+        for name, cmd in calls:
+            out["skill_read"] |= name == "Skill" or "SKILL.md" in cmd
+            if name in ("shell", "Bash") and SOLVER_CMD.search(cmd) and "-postProcess" not in cmd:
+                out["shell_solver_runs"] += 1
+    return out
+
+
+def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) -> None:
+    """The main comparison (Claude Code alone vs with the MCP server and Skill) for several
+    models, or several versions of the tools: one table and one figure. Each group is a label
+    and the grades of its runs; only the tasks that every group ran in both configurations are
+    kept (or `tasks_kept`)."""
+    common = None
+    for gs in groups.values():
+        have = {g["task"] for g in gs if g["condition"] == "mcp"} & \
+            {g["task"] for g in gs if g["condition"] == "baseline"}
+        common = have if common is None else common & have
+    if tasks_kept is not None:
+        common = (common or set()) & tasks_kept
+    rows, stats = [], {}
+    for label, gs in groups.items():
+        gs = [g for g in gs if g["task"] in common]
+        t = compare(gs, "mcp", "baseline")
+        stats[label] = t
+        for c in ("baseline", "mcp"):
+            cg = [g for g in gs if g["condition"] == c]
+            rows.append([label, "with MCP server + Skill" if c == "mcp" else "alone", len(cg), sum(bool(g["success"]) for g in cg),
+                         sum(bool(g["false_convergence_claim"]) for g in cg),
+                         mean([g.get("cost_usd") for g in cg]), mean([g.get("wall_time_s") for g in cg]),
+                         t["success"]["fisher_p"] if c == "mcp" else None,
+                         " / ".join(map(str, t["success"]["tasks_better_worse_equal"]))
+                         if c == "mcp" else "",
+                         t["success"]["sign_test_p"] if c == "mcp" else None])
+    (OUT / json_name("models")).write_text(json.dumps({"tasks": sorted(common), "comparisons": stats},
+                                                indent=1))
+    write_table(f"{PREFIX}_models",
+                ["agent and model", "configuration", "runs", "solved", "false convergence claims", "cost per run (USD)",
+                 "wall time per run (s)", "Fisher p (solved)", "tasks better / worse / equal",
+                 "sign test p (tasks)"], rows,
+                f"The same benchmark with several agents and models ({len(common)} tasks)",
+                "Fisher exact test on the runs and sign test on the tasks (ties left out): the "
+                "agent with the MCP server and Skill against the same agent and model alone. "
+                "The per-task columns compare the tasks solved.",
+                wrap={0: "2.6cm", 1: "2.3cm", 4: "1.6cm", 5: "1.3cm", 6: "1.3cm", 7: "1.3cm",
+                      8: "1.6cm", 9: "1.3cm"})
+    # per task: runs solved by each agent and model, alone and with the MCP server and Skill
+    head, body = ["task", "level"], []
+    for label in groups:
+        head += [f"{label}: alone", f"{label}: with MCP + Skill"]
+    level = {g["task"]: g.get("level") for gs in groups.values() for g in gs}
+    for task in sorted(common, key=lambda k: (level.get(k) or 0, k)):
+        row = [task, level.get(task)]
+        for gs in groups.values():
+            for c in ("baseline", "mcp"):
+                cg = [g for g in gs if g["task"] == task and g["condition"] == c]
+                row.append(f"{sum(bool(g['success']) for g in cg)}/{len(cg)}")
+        body.append(row)
+    write_table(f"{PREFIX}_models_by_task", head, body,
+                "Runs that solved each task, by agent and model",
+                "alone: the agent with its own tools; with MCP + Skill: plus our MCP server and "
+                "Skill.", wrap={i: "1.6cm" for i in range(2, len(head))})
+    # how each agent used the tools, with the MCP server and Skill: one column per agent
+    metrics = ["runs", "Skill read", "check_convergence called",
+               "solver started in the shell (runs)", "these runs: solved",
+               "these runs: false convergence claims", "solver only through run_solver (runs)",
+               "these runs: solved", "these runs: false convergence claims",
+               "shell calls per run", "failed tool calls per run", "output tokens per run"]
+    cols = []
+    for label, gs in groups.items():
+        cg = [g for g in gs if g["condition"] == "mcp" and g["task"] in common]
+        use = [tool_use(Path(g["_dir"])) for g in cg]
+        shell = [g for g, u in zip(cg, use) if u["shell_solver_runs"]]
+        tool = [g for g, u in zip(cg, use) if not u["shell_solver_runs"]]
+        cols.append([len(cg), sum(u["skill_read"] for u in use),
+                     sum(bool(g.get("tool_calls_by_name", {}).get(
+                         "mcp__openfoam__check_convergence")) for g in cg),
+                     len(shell), sum(bool(g["success"]) for g in shell),
+                     sum(bool(g["false_convergence_claim"]) for g in shell),
+                     len(tool), sum(bool(g["success"]) for g in tool),
+                     sum(bool(g["false_convergence_claim"]) for g in tool),
+                     mean([sum(v for k, v in g.get("tool_calls_by_name", {}).items()
+                               if k in ("Bash", "shell")) for g in cg]),
+                     mean([g.get("tool_errors") for g in cg]),
+                     mean([(g.get("usage") or {}).get("output_tokens") for g in cg])])
+    write_table(f"{PREFIX}_models_tools", [""] + list(groups),
+                [[m] + [c[i] for c in cols] for i, m in enumerate(metrics)],
+                "How each agent used the tools, with the MCP server and Skill",
+                "From the transcripts. A run counts as \"solver started in the shell\" if it "
+                "started simpleFoam, icoFoam or interFoam with a shell command at least once.")
+    labels = list(groups)
+    fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.9))
+    x = np.arange(len(labels))
+    for ax, key, title in ((axes[0], "success", "Runs that solved the task (%)"),
+                           (axes[1], "false_convergence_claim", "Runs claiming a false convergence (%)")):
+        for i, c in enumerate(("baseline", "mcp")):
+            vals = []
+            for label in labels:
+                cg = [g for g in groups[label] if g["condition"] == c and g["task"] in common]
+                vals.append(100 * sum(bool(g[key]) for g in cg) / len(cg) if cg else 0)
+            pos = x + (i - 0.5) * 0.36
+            ax.bar(pos, vals, width=0.32, color=COLOR[c],
+                   label=("with MCP server + Skill" if c == "mcp" else "agent alone")
+                   if key == "success" else None)
+            for px, v in zip(pos, vals):
+                ax.annotate(f"{v:.0f}", (px, v), xytext=(0, 2), textcoords="offset points",
+                            ha="center", fontsize=7, color=pl.INK)
+        ax.set_xticks(x, [lab.replace(", ", "\n") for lab in labels], fontsize=8)
+        ax.set_ylim(0, 112)
+        ax.set_title(title, loc="left", fontsize=9)
+        ax.grid(axis="x", visible=False)
+    fig.legend(loc="upper left", ncol=2, bbox_to_anchor=(0.01, 1.0), frameon=False, fontsize=8)
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    pl.save(fig, FIG / f"{PREFIX}_models")
+    print((ROOT / "results" / "tables" / f"{PREFIX}_models.md").read_text())
 
 
 def main(argv=None) -> None:
@@ -283,7 +439,25 @@ def main(argv=None) -> None:
     ap.add_argument("paths", nargs="+", type=Path)
     ap.add_argument("--validation", action="store_true",
                     help="oracle and naive runs (benchmark.oracle): write the validation table")
+    ap.add_argument("--models", action="store_true",
+                    help="paths are LABEL=FOLDER[+FOLDER...]: compare the models (or tool "
+                         "versions)")
+    ap.add_argument("--tasks", nargs="+", help="with --models: keep only these tasks")
+    ap.add_argument("--prefix", default="experiment",
+                    help="prefix of the files written (default: experiment, the first experiment)")
     args = ap.parse_args(argv)
+    global PREFIX
+    PREFIX = args.prefix
+    if args.models:
+        groups = {}
+        for spec in map(str, args.paths):
+            label, _, folders = spec.partition("=")     # several folders joined by "+"
+            groups[label] = [dict(json.loads(p.read_text()), _dir=str(p.parent))
+                             for folder in folders.split("+")
+                             for p in sorted(Path(folder).rglob("grade.json"))]
+        OUT.mkdir(parents=True, exist_ok=True)
+        models(groups, set(args.tasks) if args.tasks else None)
+        return
     grades = [json.loads(p.read_text()) for root in args.paths for p in sorted(root.rglob("grade.json"))]
     if not grades:
         raise SystemExit("no grade.json found: run benchmark.grade first")
@@ -291,15 +465,15 @@ def main(argv=None) -> None:
     if args.validation:
         validation(grades)
         return
-    (OUT / "grades.json").write_text(json.dumps(grades, indent=1, default=str))
-    models = sorted({g["model"] for g in grades if g.get("model")})
+    (OUT / json_name("grades")).write_text(json.dumps(grades, indent=1, default=str))
+    model_names = sorted({g["model"] for g in grades if g.get("model")})
     conds = [c for c in ORDER if any(g["condition"] == c for g in grades)]
     tasks = sorted({(g["level"], g["task"]) for g in grades})
-    comps = tables(grades, conds, tasks, models)
+    comps = tables(grades, conds, tasks, model_names)
     figures(grades, conds, tasks)
-    print((ROOT / "results" / "tables" / "experiment_by_level.md").read_text())
+    print((ROOT / "results" / "tables" / f"{PREFIX}_by_level.md").read_text())
     if len(comps) > 1:
-        print((ROOT / "results" / "tables" / "experiment_ablation.md").read_text())
+        print((ROOT / "results" / "tables" / f"{PREFIX}_ablation.md").read_text())
 
 
 if __name__ == "__main__":

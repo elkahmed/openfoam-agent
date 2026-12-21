@@ -26,7 +26,7 @@
 | L2-models | 2 | Claude Code + Skill | 3 | 1 | 1 | 0 | 52.7 | 50.3 | 1.67 | 394 | 0.0481 |
 | L2-models | 2 | Claude Code + MCP | 3 | 0.333 | 0.852 | 0 | 27 | 26 | 4.67 | 281 | 0.0121 |
 | L2-models | 2 | Claude Code + MCP + Skill | 3 | 0.667 | 0.963 | 0 | 25.7 | 23.7 | 2.33 | 267 | 0.0132 |
-| L2-sweep | 2 | Claude Code alone | 3 | 0 | 0.757 | 3 | 37.7 | 35.7 | 2.33 | 239 | 0.0382 |
+| L2-sweep | 2 | Claude Code alone | 3 | 0 | 0.818 | 3 | 37.7 | 35.7 | 2.33 | 239 | 0.0382 |
 | L2-sweep | 2 | Claude Code + Skill | 3 | 0 | 0.848 | 2 | 45.3 | 42.7 | 2.67 | 443 | 0.0406 |
 | L2-sweep | 2 | Claude Code + MCP | 3 | 0 | 0.909 | 0 | 40.3 | 38.3 | 7 | 388 | 0.0163 |
 | L2-sweep | 2 | Claude Code + MCP + Skill | 3 | 1 | 1 | 0 | 38.3 | 35.3 | 4 | 407 | 0.0197 |

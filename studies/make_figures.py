@@ -70,17 +70,19 @@ def fmt(v, digits=3) -> str:
 
 
 def write_table(stem: str, header: list[str], rows: list[list], caption: str,
-                notes: str | None = None, wrap: dict[int, str] | None = None) -> None:
+                notes: str | None = None, wrap: dict[int, str] | None = None,
+                digits: dict[int, int] | None = None) -> None:
     """One table, three formats: CSV (raw values), Markdown and LaTeX (formatted).
 
     In LaTeX, the columns listed in `wrap` (index: width, e.g. "7cm") wrap their text, and a
-    table wider than the line is scaled down to fit (adjustbox package)."""
+    table wider than the line or taller than the page is scaled down to fit (adjustbox package)."""
     TAB.mkdir(parents=True, exist_ok=True)
     with open(TAB / f"{stem}.csv", "w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(header)
         w.writerows(rows)
-    txt = [[fmt(v) for v in r] for r in rows]
+    digits = digits or {}
+    txt = [[fmt(v, digits.get(i, 3)) for i, v in enumerate(r)] for r in rows]
 
     def numeric(i: int) -> bool:
         vals = [r[i] for r in rows if r[i] not in (None, "")]
@@ -99,10 +101,10 @@ def write_table(stem: str, header: list[str], rows: list[list], caption: str,
                "~": r"\~{}", "{": r"\{", "}": r"\}", "$": r"\$", "^": r"\^{}"}
         return re.sub(r"[\\%_&#~{}$^]", lambda m: rep[m.group()], s)
     wrap = wrap or {}
-    cols = "".join(f"p{{{wrap[i]}}}" if i in wrap else "r" if r else "l"
+    cols = "".join(f">{{\\raggedright\\arraybackslash}}p{{{wrap[i]}}}" if i in wrap else "r" if r else "l"
                    for i, r in enumerate(right))
     lines = [r"\begin{table}[htbp]", r"\centering", r"\small", f"\\caption{{{tex(caption)}}}",
-             f"\\label{{tab:{stem}}}", r"\begin{adjustbox}{max width=\linewidth}",
+             f"\\label{{tab:{stem}}}", r"\begin{adjustbox}{max width=\linewidth, max totalheight=0.9\textheight}",
              f"\\begin{{tabular}}{{{cols}}}", r"\toprule",
              " & ".join(tex(h) for h in header) + r" \\", r"\midrule"]
     lines += [" & ".join(tex(c) for c in r) + r" \\" for r in txt]
@@ -118,14 +120,18 @@ def label_end(ax, x, y, text, dx=4, dy=0, **kw):
                 ha="left", fontsize=8, color=pl.INK2, **kw)
 
 
-def gci(phi: list[float], n_cells: list[int]) -> dict:
-    """Grid convergence index (Celik et al. 2008), meshes ordered fine -> coarse.
+def gci(phi: list[float], n_cells: list[int], dim: int = 2,
+        ratios: tuple[float, float] | None = None) -> dict:
+    """Grid convergence index (Celik et al. 2008), meshes ordered fine -> coarse; the
+    refinement ratios are (N1/N2)^(1/dim) for meshes of N cells refined everywhere in `dim`
+    dimensions, or `ratios` (r21, r32) for a mesh refined only where it matters (snappyHexMesh
+    halves the cells near the body at each level: r = 2, while the total count grows less).
 
     The convergence ratio R = (phi2 - phi1) / (phi3 - phi2) decides whether the procedure
     applies: 0 < R < 1 monotonic convergence, -1 < R < 0 oscillatory convergence,
     |R| >= 1 divergence (no extrapolation possible)."""
     (f1, f2, f3), (n1, n2, n3) = phi, n_cells
-    r21, r32 = math.sqrt(n1 / n2), math.sqrt(n2 / n3)
+    r21, r32 = ratios or ((n1 / n2) ** (1 / dim), (n2 / n3) ** (1 / dim))
     e21, e32 = f2 - f1, f3 - f2
     out = {"r21": r21, "r32": r32, "phi1": f1, "phi2": f2, "phi3": f3,
            "spread_pct": 100 * (max(phi) - min(phi)) / abs(f1)}
@@ -359,6 +365,49 @@ def relaxation_study() -> None:
     ax.set_title("U = 5 m/s: the pressure-rise coefficient during the iterations", loc="left")
     fig.tight_layout()
     pl.save(fig, FIG / "relaxation_study")
+
+
+def relaxation_u10() -> None:
+    """The converged pressure rise depends on the relaxation factor of U: runs at 10 m/s far past
+    convergence, compared with the reference that the grader uses (residual tolerance 1e-4)."""
+    recs = load("relaxation_u10")
+    ref = next((r for r in load("velocity") if r["parameters"]["inlet_velocity"] == 10), None)
+    if not recs or ref is None:
+        return
+    rows = []
+    for r in recs:
+        rows.append([f"{r['parameters']['relaxation_factor']:g}", r.get("time_steps"),
+                     f"{r['reattachment_over_h']:.3f}", f"{r['pressure_rise_coefficient']:.5f}",
+                     f"{(r['pressure_rise_coefficient'] / ref['pressure_rise_coefficient'] - 1) * 100:+.2f}",
+                     r.get("verdict", "").split(":")[0]])
+    rows.append([f"0.9, tolerance {TOL_REF:g} (reference)", ref.get("time_steps"),
+                 f"{ref['reattachment_over_h']:.3f}", f"{ref['pressure_rise_coefficient']:.5f}",
+                 "0", ref.get("verdict", "").split(":")[0]])
+    write_table("relaxation_u10",
+                ["relaxation factor of U", "iterations", "x_r / h", "C_p",
+                 "C_p vs reference (%)", "verdict"], rows,
+                "The converged result depends on the relaxation factor (U = 10 m/s, k-epsilon, "
+                "12 225 cells, 8 000 iterations)",
+                "The reattachment length changes by less than 0.1 %; the pressure-rise coefficient "
+                "falls by about 0.3 % for each 0.1 removed from the factor.")
+    fig, ax = plt.subplots(figsize=(7.2, 2.8))
+    for i, r in enumerate(recs):
+        d = read_csv(DATA / f"{r['case']}_dp.csv")
+        ax.plot(d["iteration"], -d["p_in_minus_p_out"] / 50.0, color=pl.SERIES[i], lw=1.2,
+                label=f"relaxation {r['parameters']['relaxation_factor']:g}")
+    ax.axhline(ref["pressure_rise_coefficient"], color=pl.INK2, lw=0.8, ls="--",
+               label="reference of the grader")
+    ax.set_xlabel("SIMPLE iteration")
+    ax.set_ylabel("C$_p$")
+    ax.set_ylim(0.104, 0.110)
+    ax.set_xlim(0, 8000)
+    ax.legend(loc="lower right", ncol=2)
+    ax.set_title("U = 10 m/s: the pressure-rise coefficient during the iterations", loc="left")
+    fig.tight_layout()
+    pl.save(fig, FIG / "relaxation_u10")
+
+
+TOL_REF = 1e-4
 
 
 MODEL_LABEL = {"kEpsilon": "k-epsilon", "realizableKE": "realizable k-epsilon",
@@ -607,6 +656,131 @@ def dambreak() -> None:
                 "the open top boundary, relative to the initial volume.")
 
 
+# --- sphere (3D, snappyHexMesh) -----------------------------------------------------------
+
+def clift_cd(re):
+    """Standard drag curve, Clift, Grace & Weber (1978), 20 <= Re <= 260."""
+    return 24 / re * (1 + 0.1935 * re ** 0.6305)
+
+
+def sphere() -> None:
+    mesh = sorted(load("sphere_mesh"), key=lambda r: r["parameters"]["surface_level"])
+    sweep = sorted(load("sphere_re"), key=lambda r: r.get("reynolds_number") or 0)
+    if not mesh:
+        return
+    rows = [[r["parameters"]["surface_level"], r.get("cells"),
+             1 / 2 ** (r["parameters"]["surface_level"] + 1), r.get("iterations"),
+             r.get("drag_coefficient"), 100 * (r.get("cd_error_vs_standard_curve") or float("nan")),
+             r.get("wake_length_over_d"), r.get("verdict", r.get("error", "")).split(":")[0],
+             r.get("execution_time_s")] for r in mesh]
+    ok = [r for r in mesh if r.get("drag_coefficient") is not None]
+    fine3 = sorted(ok, key=lambda r: -r["cells"])[:3]
+    notes = (f"Re = 100; standard drag curve (Clift, Grace & Weber 1978): Cd = "
+             f"{clift_cd(100):.3f}. Surface cell size in diameters: D / 2^(level + 1).")
+    g_cd = g_w = None
+    if len(fine3) == 3:
+        n = [r["cells"] for r in fine3]
+        # each level halves the cells at the sphere and in the wake regions: r = 2
+        g_cd = gci([r["drag_coefficient"] for r in fine3], n, ratios=(2.0, 2.0))
+        g_w = gci([r["wake_length_over_d"] for r in fine3], n, ratios=(2.0, 2.0))
+        for g, lab in ((g_cd, "Cd"), (g_w, "L/D")):
+            if "order" in g:
+                notes += (f" {lab}: {g['convergence']} convergence on the three finest meshes "
+                          f"(refinement ratio 2 near the sphere), observed order "
+                          f"{g['order']:.1f}, extrapolated {g['extrapolated']:#.4g}, GCI_fine "
+                          f"{100 * g['gci_fine']:.2f} %.")
+            else:
+                notes += f" {lab}: {g['convergence']} on the three finest meshes."
+    write_table("sphere_mesh",
+                ["surface level", "cells", "surface cell (D)", "iterations", "Cd",
+                 "Cd vs standard curve (%)", "wake length L / D", "verdict", "solver time (s)"],
+                rows, "Mesh study, 3D sphere at Re = 100 (simpleFoam, laminar, snappyHexMesh)",
+                notes, digits={4: 4})
+    (STUDIES / "sphere_gci.json").write_text(json.dumps({"cd": g_cd, "wake_length": g_w}, indent=1))
+    if sweep:
+        write_table("sphere_re",
+                    ["Re", "Cd", "Cd standard curve", "difference (%)", "wake length L / D",
+                     "verdict"],
+                    [[r.get("reynolds_number"), r.get("drag_coefficient"),
+                      clift_cd(r["reynolds_number"]),
+                      100 * (r["drag_coefficient"] / clift_cd(r["reynolds_number"]) - 1),
+                      r.get("wake_length_over_d"), r.get("verdict", "").split(":")[0]]
+                     for r in sweep if r.get("drag_coefficient")],
+                    "Drag coefficient and wake length of the sphere against the Reynolds number "
+                    "(surface level 5)",
+                    "The wake length is measured from the rear of the sphere to the point where the "
+                    "velocity on the axis turns forward again; 0: no reversed flow on the axis.",
+                    digits={1: 4, 2: 4})
+    fig, axes = plt.subplots(1, 3, figsize=(7.6, 2.8))
+    levels = np.array([r["parameters"]["surface_level"] for r in ok])
+    for ax, key, lab, g in ((axes[0], "drag_coefficient", "Cd at Re = 100", g_cd),
+                            (axes[1], "wake_length_over_d", "Wake length L / D at Re = 100", g_w)):
+        y = np.array([r[key] for r in ok])
+        ax.plot(levels, y, color=pl.SERIES[0], marker="o")
+        ax.set_xticks(levels, [f"{lv}\n{r['cells'] / 1000:.0f}k" for lv, r in zip(levels, ok)])
+        ax.set_xlabel("Surface level, cells")
+        ax.set_title(lab, loc="left", fontsize=9)
+        ax.set_xlim(levels.min() - 0.4, levels.max() + 1.6)
+        if key == "drag_coefficient":
+            pad = 0.1 * (y.max() - y.min())
+            ax.set_ylim(min(y.min(), clift_cd(100)) - pad, y.max() + pad)
+            pl.reference_line(ax, clift_cd(100), f"standard curve {clift_cd(100):.3f}")
+        if g and "order" in g:
+            ax.plot(levels.max() + 1.0, g["extrapolated"], marker="D", color=pl.SERIES[1], ms=4)
+            below = key == "wake_length_over_d"      # above, it would touch the title
+            ax.annotate("extrapolated", (levels.max() + 1.0, g["extrapolated"]),
+                        xytext=(0, -7 if below else 7), textcoords="offset points", ha="center",
+                        va="top" if below else "bottom", fontsize=8, color=pl.INK2)
+    ax = axes[2]
+    if sweep:
+        re_s = np.array([r["reynolds_number"] for r in sweep if r.get("drag_coefficient")])
+        cd_s = np.array([r["drag_coefficient"] for r in sweep if r.get("drag_coefficient")])
+        rr = np.linspace(20, 200, 100)
+        ax.plot(rr, clift_cd(rr), color=pl.INK2, lw=1.1, ls=(0, (6, 4)), label="standard curve")
+        ax.plot(re_s, cd_s, color=pl.SERIES[0], marker="o", ls="none", label="simulation")
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xticks([20, 50, 100, 200], ["20", "50", "100", "200"])
+        ax.set_yticks([0.8, 1, 1.5, 2, 3], ["0.8", "1", "1.5", "2", "3"])
+        ax.xaxis.set_minor_locator(plt.NullLocator())
+        ax.yaxis.set_minor_locator(plt.NullLocator())
+        ax.set_xlabel("Re = U D / nu")
+        ax.set_title("Cd against Re", loc="left")
+        ax.legend(frameon=False, fontsize=8)
+    fig.tight_layout()
+    pl.save(fig, FIG / "sphere_study")
+    # mid-plane field at Re = 100 on the finest mesh
+    name = fine3[0]["case"] if fine3 else ok[-1]["case"]
+    f = DATA / f"{name}_midplane.csv"
+    if f.exists():
+        d = read_csv(f)
+        tri = mtri.Triangulation(d["x"], d["y"])
+        xc, yc = d["x"][tri.triangles].mean(axis=1), d["y"][tri.triangles].mean(axis=1)
+        tri.set_mask(np.hypot(xc, yc) < 0.5)
+        ux = d["Ux"]
+        lo, hi = min(float(ux.min()), -0.05), max(float(ux.max()), 1.0)
+        fig, ax = plt.subplots(figsize=(7.2, 2.9))
+        ax.grid(False)
+        m = ax.tricontourf(tri, ux, levels=np.concatenate([np.linspace(lo, 0, 9)[:-1],
+                                                           np.linspace(0, hi, 25)]),
+                           cmap=pl.DIVERGING, norm=pl.diverging_norm(lo, hi))
+        ax.tricontour(tri, ux, levels=[0], colors=pl.INK, linewidths=0.8)
+        ax.add_patch(plt.Circle((0, 0), 0.5, color="#bdbdbd", zorder=3))
+        ax.set_aspect("equal")
+        ax.set_xlim(-1.5, 4)
+        ax.set_ylim(-1.4, 1.4)
+        ax.set_xlabel("x / D")
+        ax.set_ylabel("y / D")
+        cb = fig.colorbar(m, ax=ax, pad=0.02, fraction=0.03, ticks=[lo, 0, 0.5, 1.0], format="%.2f")
+        cb.set_label("Ux / U", color=pl.INK2)
+        cb.outline.set_visible(False)
+        w = next(r for r in ok if r["case"] == name)
+        ax.set_title(f"Sphere at Re = 100, {w['cells'] / 1000:.0f}k cells: axial velocity on the "
+                     f"mid-plane; black line Ux = 0 (wake {w['wake_length_over_d']:.2f} D)", loc="left",
+                     fontsize=9)
+        pl.save(fig, FIG / "sphere_velocity_field")
+
+
 # --- tools -----------------------------------------------------------------------------
 
 def tool_table() -> None:
@@ -631,8 +805,9 @@ def tool_table() -> None:
 
 def main() -> None:
     FIG.mkdir(parents=True, exist_ok=True)
-    for step in (tolerance_study, velocity_sweep, mesh_study, relaxation_study, turbulence_models,
-                 pitz_fields_and_residuals, cavity, dambreak, tool_table):
+    for step in (tolerance_study, velocity_sweep, mesh_study, relaxation_study, relaxation_u10,
+                 turbulence_models,
+                 pitz_fields_and_residuals, cavity, dambreak, sphere, tool_table):
         try:
             step()
             print("ok   ", step.__name__)

@@ -26,7 +26,7 @@ def test_cases_folder_is_up_to_date(tmp_path, runs):
     export = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(export)
     names = export.export(tmp_path)
-    assert names == ["pitzDaily", "cavity", "damBreak"]
+    assert names == ["pitzDaily", "cavity", "damBreak", "sphere"]
     for name in names:
         fresh, kept = _files(tmp_path / name), _files(CASES / name)
         assert fresh == kept, f"cases/{name} is out of date: run `make cases`"

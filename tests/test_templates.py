@@ -5,8 +5,8 @@ from openfoam_agent.errors import FoamAgentError
 from openfoam_agent.templates import STEP_HEIGHT, TEMPLATES, get_template
 
 
-def test_three_templates():
-    assert set(TEMPLATES) == {"pitzDaily", "cavity", "damBreak"}
+def test_four_templates():
+    assert set(TEMPLATES) == {"pitzDaily", "cavity", "damBreak", "sphere"}
     assert get_template("pitzDaily").solver == "simpleFoam"
     with pytest.raises(FoamAgentError, match="unknown template"):
         get_template("nope")
@@ -36,3 +36,12 @@ def test_derived_reynolds_and_inlet_turbulence():
     # the tutorial values at 10 m/s, 5 % intensity, 2.54 mm mixing length
     assert d["inlet_k"] == pytest.approx(0.375)
     assert d["inlet_epsilon"] == pytest.approx(14.855, rel=1e-3)
+
+
+def test_sphere_derived_reynolds_and_cell_size():
+    t = get_template("sphere")
+    d = t.derived({"inlet_velocity": 2.0, "nu": 0.01, "surface_level": 4})
+    assert d["reynolds_number"] == pytest.approx(200)
+    assert d["surface_cell_size_m"] == pytest.approx(1 / 32)
+    with pytest.raises(FoamAgentError):
+        t.parameters["surface_level"].validate(2.5)

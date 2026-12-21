@@ -30,6 +30,14 @@ _LIMITS = {
         "Laminar two-phase flow with an adaptive time step; the solution is unsteady and only "
         "qualitative here (coarse mesh, 2D).",
     ],
+    "sphere": [
+        "Steady laminar solver: valid while the wake stays steady and axisymmetric (Reynolds "
+        "number below about 200); above, the wake is unsteady and a transient solver is needed.",
+        "The box is 10 diameters wide: its sides (symmetry planes) confine the flow a little "
+        "and raise the drag by about 1 %.",
+        "The wake length needs a finer mesh than the drag coefficient: compare surface levels "
+        "before quoting it.",
+    ],
 }
 
 
@@ -66,6 +74,18 @@ def write_report(name: str, request: str | None = None, conclusions: str | None 
                 key_results.append(("Reattachment length x_r", r.get("note", "not found")))
         except FoamAgentError as exc:
             key_results.append(("Reattachment length x_r", f"not computed ({exc})"))
+    if template and template.name == "sphere":
+        try:
+            w = compute_reattachment(name)
+            if w.get("wake_length_m") is not None:
+                key_results.append(("Wake length behind the sphere", f"{w['wake_length_m']:.4f} m "
+                                    f"({w['wake_length_over_diameter']:.3f} diameters)"))
+            else:
+                key_results.append(("Wake length behind the sphere", w.get("note", "not found")))
+            if w.get("reynolds_number") is not None:
+                key_results.append(("Reynolds number U D / nu", f"{w['reynolds_number']:g}"))
+        except FoamAgentError as exc:
+            key_results.append(("Wake length behind the sphere", f"not computed ({exc})"))
     for key, s in key_quantity_series(name).items():
         key_results.append((s["label"].capitalize(), f"{s['y'][-1]:.6g} {s['unit']}"))
     if log.converged_message:
@@ -83,8 +103,12 @@ def write_report(name: str, request: str | None = None, conclusions: str | None 
         L.append("> " + request.strip().replace("\n", "\n> ") + "\n")
     L.append("## Settings and sources\n")
     if template:
-        L.append(f"- Case template: **{template.name}**, from the OpenFOAM tutorial "
-                 f"`$FOAM_TUTORIALS/{template.tutorial}`")
+        if template.tutorial:
+            L.append(f"- Case template: **{template.name}**, from the OpenFOAM tutorial "
+                     f"`$FOAM_TUTORIALS/{template.tutorial}`")
+        else:
+            L.append(f"- Case template: **{template.name}**, written by openfoam_agent "
+                     f"(no OpenFOAM tutorial has this geometry)")
         L.append(f"- Physics: {template.physics}")
         L.append(f"- Equations: {template.equations}")
     L.append(f"- Solver: `{app}`")

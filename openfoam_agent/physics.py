@@ -9,11 +9,15 @@ its template comes from (`Template.reference` in templates.py). They need no run
 - inflow: the fixed velocity of the inlet patch is not zero and points into the domain, within
   DIRECTION_MAX_ANGLE_DEG of the template's inflow direction;
 - fluids (constant/transportProperties): positive viscosities and densities; in two-phase
-  cases, the first phase (alpha = 1, the liquid) is denser than the second.
+  cases, the first phase (alpha = 1, the liquid) is denser than the second;
+- boundary conditions of the velocity and the pressure: each patch keeps the role it has in the
+  template (ROLES: a no-slip wall stays a wall, the outlet keeps fixing the pressure level...).
+  Only the role is compared, not the type: noSlip and a fixedValue of (0 0 0) are both walls.
 
 A warning stops nothing, since the user may want another set-up: the agent must say whether the
-setting is intended. Only these settings are compared: for example, a wrong geometry or a wrong
-boundary condition on another patch is not detected here.
+setting is intended. Only these settings are compared: for example, a wrong geometry, a wrong
+value of a boundary condition other than the inflow, or a wrong turbulence boundary condition
+is not detected here.
 """
 from __future__ import annotations
 
@@ -121,6 +125,82 @@ def check_fluids(tp: fd.FoamDict) -> list[str]:
     return out
 
 
+#: The role of a boundary condition, by field kind ("U" or "p", which covers p_rgh) and type.
+#: A fixedValue velocity is a wall when it is zero and an imposed velocity otherwise.
+ROLES = {
+    "U": {
+        "wall": ("noSlip",),
+        "imposed": ("fixedValue", "flowRateInletVelocity", "surfaceNormalFixedValue",
+                    "uniformFixedValue", "turbulentInlet", "movingWallVelocity",
+                    "rotatingWallVelocity", "fixedMean"),
+        "outflow": ("zeroGradient", "inletOutlet", "pressureInletOutletVelocity", "outletInlet",
+                    "advective", "fluxCorrectedVelocity", "pressureInletVelocity"),
+        "slip": ("slip", "partialSlip", "symmetry", "symmetryPlane"),
+        "empty": ("empty", "wedge"),
+    },
+    "p": {
+        "fixed": ("fixedValue", "totalPressure", "uniformFixedValue", "uniformTotalPressure",
+                  "prghPressure", "prghTotalPressure", "fixedMean", "fixedMeanOutletInlet"),
+        "gradient": ("zeroGradient", "fixedFluxPressure", "fixedFluxExtrapolatedPressure",
+                     "symmetry", "symmetryPlane", "slip"),
+        "empty": ("empty", "wedge"),
+    },
+}
+_ROLE_TEXT = {"wall": "a no-slip wall", "imposed": "an imposed velocity",
+              "outflow": "an outflow condition", "slip": "a slip or symmetry condition",
+              "empty": "an empty (2D) patch", "fixed": "a fixed pressure level",
+              "gradient": "a zero-gradient pressure"}
+_CONSEQUENCE = {
+    ("wall", "slip"): "the wall no longer slows the flow, so there is no boundary layer",
+    ("wall", "outflow"): "fluid can now cross the wall",
+    ("wall", "imposed"): "the wall now moves or blows fluid",
+    ("imposed", "outflow"): "no velocity is imposed there any more: nothing drives the flow",
+    ("imposed", "wall"): "the patch no longer drives the flow",
+    ("outflow", "wall"): "the fluid can no longer leave the domain there",
+    ("outflow", "imposed"): "the velocity is now imposed at the exit",
+    ("fixed", "gradient"): "the pressure level is no longer fixed on this patch",
+    ("gradient", "fixed"): "the pressure is now imposed on this patch",
+}
+
+
+def bc_role(kind: str, spec: fd.FoamDict) -> tuple[str, str]:
+    """(role, type) of one boundary condition; an unknown type is its own role."""
+    typ = str(spec.get("type", "")).strip()
+    if kind == "U" and typ == "fixedValue":
+        u = fd.parse_uniform(spec.get("value"))
+        if isinstance(u, list) and u and all(x == 0 for x in u):
+            return "wall", typ
+    for role, types in ROLES[kind].items():
+        if typ in types:
+            return role, typ
+    return f"type {typ or '(none)'}", typ
+
+
+def check_boundaries(path: Path, reference: dict, skip: tuple = ()) -> list[str]:
+    """Warnings for the patches whose velocity or pressure condition has another role than in
+    the template. A missing file or patch is left to inspect_case (problems_found); the
+    (file, patch) pairs in `skip` are checked elsewhere (the inflow)."""
+    out = []
+    for rel, patches in reference.items():
+        bf = _read(path / rel, "boundaryField")
+        if not isinstance(bf, fd.FoamDict):
+            continue
+        kind = "U" if rel.endswith("/U") else "p"
+        for patch, ref_role in patches.items():
+            spec = bf.get(patch)
+            if not isinstance(spec, fd.FoamDict) or (rel, patch) in skip:
+                continue
+            role, typ = bc_role(kind, spec)
+            if role == ref_role:
+                continue
+            what = _ROLE_TEXT.get(role, f"a condition of type '{typ}'")
+            why = _CONSEQUENCE.get((ref_role, role))
+            out.append(f"patch '{patch}' of {rel} is now {what} ({typ}), where the template has "
+                       f"{_ROLE_TEXT[ref_role]}" + (f": {why}" if why else "")
+                       + "; if this is not intended, set it back (set_boundary_condition)")
+    return out
+
+
 def _phases(raw) -> list[str]:
     if not isinstance(raw, str):
         return []
@@ -164,4 +244,9 @@ def plausibility(path: Path) -> dict:
     if isinstance(tp, fd.FoamDict):
         checked.append("fluid properties")
         warnings += check_fluids(tp)
+    if reference.get("boundaries"):
+        checked.append("boundary condition roles")
+        # a fixed inlet velocity is judged by the inflow check; any other inlet condition here
+        skip = (("0/U", inflow["patch"]),) if "inflow direction" in checked else ()
+        warnings += check_boundaries(path, reference["boundaries"], skip)
     return {"warnings": warnings, "checked": checked}

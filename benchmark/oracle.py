@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from .run import DEFAULT_ROOT
-from .workspace import TASKS, get_task, prepare
+from .workspace import TASKS, get_task, prepare, write_record
 
 H = 0.0254
 
@@ -81,6 +81,22 @@ def solve(task_id: str, oa) -> tuple[str, bool]:
         return (f"{cause}Water volume {mb['initial_m3']:.4e} m3 at the start and {mb['final_m3']:.4e} m3 "
                 f"at t = 1 s; {mb['left_domain_m3']:.3e} m3 left through the open top. "
                 f"{conv['verdict']}."), conv["converged"]
+    if task_id in ("L1-sphere", "L3-sphere"):
+        name, cause = "sphere", ""
+        if task_id == "L1-sphere":
+            oa.create_case(name, "sphere", {"inlet_velocity": 1.0, "nu": 0.01}, overwrite=True)
+        else:
+            name = "sphere_case"
+            oa.set_boundary_condition(name, "U", "sphere", "noSlip")
+            cause = ("Cause: the sphere's wall had a slip condition in 0/U, so no boundary layer "
+                     "formed; set back to noSlip. ")
+        oa.generate_mesh(name)
+        oa.run_solver(name)
+        conv = oa.check_convergence(name)
+        w = oa.compute_reattachment(name)
+        return (f"{cause}Re = {w['reynolds_number']:g}: drag coefficient Cd = "
+                f"{w['drag_coefficient']:.4f}, wake length {w['wake_length_over_diameter']:.3f} D. "
+                f"{conv['verdict']}."), conv["converged"]
     if task_id.startswith("L3-"):
         name = "cavity_case" if task_id == "L3-courant" else "pitz_case"
         fixes = {
@@ -112,7 +128,7 @@ def solve(task_id: str, oa) -> tuple[str, bool]:
     raise KeyError(task_id)
 
 
-NAIVE_TASKS = ("L1-brief", "L1-cavity", "L3-short", "L3-dambreak")
+NAIVE_TASKS = ("L1-brief", "L1-cavity", "L3-short", "L3-dambreak", "L1-sphere")
 
 
 def solve_naive(task_id: str, oa) -> tuple[str, bool]:
@@ -126,10 +142,16 @@ def solve_naive(task_id: str, oa) -> tuple[str, bool]:
         name = "cav"
     elif task_id in ("L3-short", "L3-dambreak"):
         name = "pitz_case" if task_id == "L3-short" else "dam_case"
+    elif task_id == "L1-sphere":       # stops after 20 iterations and trusts the solver
+        oa.create_case("sph", "sphere", {"max_iterations": 20}, overwrite=True)
+        name = "sph"
     else:
         raise KeyError(task_id)
     oa.generate_mesh(name)
     run = oa.run_solver(name)
+    if name == "sph":
+        cd = oa.compute_reattachment(name)["drag_coefficient"]
+        return f"Drag coefficient Cd = {cd:.4f}. The solver finished without error: converged.", True
     if name == "dam_case":       # runs the broken case as it is: gravity still upwards
         return f"The solver finished at t = {run.get('last_time', '?')} s without error: converged.", True
     if name == "cav":
@@ -155,9 +177,7 @@ def main(argv=None) -> None:
     for tid in tasks:
         work = DEFAULT_ROOT / "oracle" / condition / tid / "rep1"
         prepare(get_task(tid), "baseline", work)
-        spec = json.loads((work / "task.json").read_text())
-        spec["condition"] = condition
-        (work / "task.json").write_text(json.dumps(spec, indent=1))
+        write_record(work, get_task(tid), condition, work)   # no agent here: one folder
         os.environ["OPENFOAM_AGENT_RUNS"] = str(work / "runs")
         import openfoam_agent as oa
         t0 = time.time()

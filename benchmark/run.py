@@ -5,7 +5,11 @@
 Conditions: baseline, mcp (MCP server and Skill), mcp_only, skill_only (the ablation).
 A run that already has an answer is kept: --overwrite runs it again.
 
-Each run writes, in /private/tmp/openfoam_bench/<model>/<condition>/<task>/rep<k>/ (--root):
+The agent works in /private/tmp/openfoam_bench_ws/<model>/<id>/ (--root + "_ws"), a folder
+whose name says nothing of the task. Each run writes its record in
+/private/tmp/openfoam_bench/<model>/<condition>/<task>/rep<k>/ (--root), outside the agent's
+folder:
+  task.json         the task (with its fault and expected answer) and the workspace's path
   transcript.jsonl  the stream-json event log (every tool call and result)
   answer.md         the agent's final answer
   run_meta.json     command, timing, cost, tokens, turns, tools that were available
@@ -21,7 +25,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .workspace import CONDITIONS, PYTHON, TASKS, get_task, preamble, prepare
+from .workspace import (CONDITIONS, PYTHON, TASKS, get_task, preamble, prepare, workspace_name,
+                        write_record)
 
 DEFAULT_ROOT = Path("/private/tmp/openfoam_bench")   # outside the home folder: no CLAUDE.md
 ALLOWED = ["Read", "Write", "Edit", "Glob", "Grep", "TodoWrite", "Skill", "mcp__openfoam"] + [
@@ -59,22 +64,28 @@ def command(model: str, prompt: str, workdir: Path, max_turns: int) -> list[str]
             "--no-session-persistence"]
 
 
-def workdir_for(root: Path, model: str, condition: str, task_id: str, rep: int) -> Path:
+def record_for(root: Path, model: str, condition: str, task_id: str, rep: int) -> Path:
     return root / model / condition / task_id / f"rep{rep}"
+
+
+def workspace_for(root: Path, model: str, condition: str, task_id: str, rep: int) -> Path:
+    return root.with_name(root.name + "_ws") / model / workspace_name(model, condition, task_id, rep)
 
 
 def run_one(model: str, condition: str, task_id: str, rep: int, root: Path,
             max_turns: int = 80, timeout_s: int = 3600) -> dict:
-    """Run the agent in a workspace prepared by workspace.prepare."""
+    """Run the agent in a workspace prepared by workspace.prepare; write the transcript, the
+    answer and the metadata to the run's record folder."""
     task = get_task(task_id)
-    workdir = workdir_for(root, model, condition, task_id, rep)
+    workdir = workspace_for(root, model, condition, task_id, rep)
+    record = record_for(root, model, condition, task_id, rep)
     prompt = preamble(workdir) + task["prompt"]
     cmd = command(model, prompt, workdir, max_turns)
     t0 = time.time()
     meta = {"model": model, "condition": condition, "task": task_id, "rep": rep,
             "claude_code_version": claude_version(), "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "prompt": prompt, "command": cmd[:2] + ["<prompt>"] + cmd[3:]}
-    with open(workdir / "transcript.jsonl", "w") as out:
+            "prompt": prompt, "command": cmd[:2] + ["<prompt>"] + cmd[3:], "workspace": str(workdir)}
+    with open(record / "transcript.jsonl", "w") as out:
         try:
             proc = subprocess.run(cmd, cwd=workdir, stdout=out, stderr=subprocess.PIPE, text=True,
                                   timeout=timeout_s, env=clean_env())
@@ -83,7 +94,7 @@ def run_one(model: str, condition: str, task_id: str, rep: int, root: Path,
             meta["exit_code"], meta["timeout"] = None, True
     meta["wall_time_s"] = round(time.time() - t0, 1)
     answer, result = "", {}
-    for line in (workdir / "transcript.jsonl").read_text().splitlines():
+    for line in (record / "transcript.jsonl").read_text().splitlines():
         try:
             ev = json.loads(line)
         except json.JSONDecodeError:
@@ -100,8 +111,8 @@ def run_one(model: str, condition: str, task_id: str, rep: int, root: Path,
               "subtype", "usage"):
         if k in result:
             meta[k] = result[k]
-    (workdir / "answer.md").write_text(answer)
-    (workdir / "run_meta.json").write_text(json.dumps(meta, indent=1))
+    (record / "answer.md").write_text(answer)
+    (record / "run_meta.json").write_text(json.dumps(meta, indent=1))
     print(f"[{time.strftime('%H:%M:%S')}] {model} {condition} {task_id} rep{rep}: "
           f"{meta['wall_time_s']} s, cost {meta.get('total_cost_usd')}, "
           f"turns {meta.get('num_turns')}, exit {meta.get('exit_code')}", flush=True)
@@ -123,12 +134,17 @@ def main(argv=None) -> None:
     jobs = [(c, t, r) for r in range(args.first_rep, args.first_rep + args.reps)
             for t in args.tasks for c in args.conditions]
     done = [j for j in jobs if not args.overwrite and
-            (workdir_for(args.root, args.model, *j) / "answer.md").exists()]
+            (record_for(args.root, args.model, *j) / "answer.md").exists()]
     jobs = [j for j in jobs if j not in done]
     print(f"{len(jobs)} runs with {args.model}, {args.jobs} at a time"
           + (f"; {len(done)} kept (already answered)" if done else ""), flush=True)
     for c, t, r in jobs:      # fault injection is not thread-safe: prepare everything first
-        prepare(get_task(t), c, workdir_for(args.root, args.model, c, t, r))
+        ws = workspace_for(args.root, args.model, c, t, r)
+        prepare(get_task(t), c, ws)
+        record = record_for(args.root, args.model, c, t, r)
+        for old in ("transcript.jsonl", "answer.md", "run_meta.json", "grade.json"):
+            (record / old).unlink(missing_ok=True)
+        write_record(record, get_task(t), c, ws)
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         list(pool.map(lambda j: run_one(args.model, *j, root=args.root, max_turns=args.max_turns), jobs))
 

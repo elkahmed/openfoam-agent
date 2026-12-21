@@ -61,7 +61,7 @@ def tool(fn):
 
 @tool
 def list_templates() -> dict:
-    """List the case templates (pitzDaily, cavity, damBreak) with their solver, physics,
+    """List the case templates (pitzDaily, cavity, damBreak, sphere) with their solver, physics,
     and the parameters that configure_case accepts (units, defaults, allowed ranges)."""
     return case.list_templates()
 
@@ -86,7 +86,8 @@ def inspect_case(name: str) -> dict:
     """Read a case: files, solver, parameters (with derived Reynolds number), boundary
     conditions per field and patch, mesh, numerics, problems_found (syntax errors, missing
     files, patch-name mismatches...) and plausibility_warnings (physical settings that differ
-    from the template: gravity, inflow direction, fluid properties), without running anything."""
+    from the template: gravity, inflow direction, fluid properties, role of the velocity and
+    pressure condition of each patch), without running anything."""
     return case.inspect_case(name)
 
 
@@ -137,7 +138,8 @@ def restore_from_template(name: str, file: str) -> dict:
 
 @tool
 def generate_mesh(name: str) -> dict:
-    """Generate the mesh (blockMesh; setFields for damBreak) and check it (checkMesh).
+    """Generate the mesh (blockMesh; setFields for damBreak; snappyHexMesh for sphere) and
+    check it (checkMesh).
     Returns cells, quality metrics, patches, and the errors if a step failed."""
     return run.generate_mesh(name)
 
@@ -170,8 +172,8 @@ def check_mass_balance(name: str) -> dict:
 
 @tool
 def check_key_quantities(name: str) -> dict:
-    """Whether the monitored key quantity (pitzDaily: inlet-outlet pressure difference; cavity: velocity at the
-    centre) still changes at the end of the run."""
+    """Whether the monitored key quantity (pitzDaily: inlet-outlet pressure difference; cavity:
+    velocity at the centre; sphere: drag coefficient) still changes at the end of the run."""
     return checks.check_key_quantities(name)
 
 
@@ -186,8 +188,10 @@ def check_convergence(name: str) -> dict:
 
 @tool
 def compute_reattachment(name: str) -> dict:
-    """pitzDaily only: reattachment length x_r of the recirculation zone behind the step
-    (sign change of the wall shear stress on the lower wall), in m and in step heights."""
+    """pitzDaily: reattachment length x_r of the recirculation zone behind the step (sign
+    change of the wall shear stress on the lower wall), in m and in step heights.
+    sphere: length of the wake behind the sphere (where the velocity on the axis turns forward
+    again), in m and in diameters, with the drag coefficient and the Reynolds number."""
     return post.compute_reattachment(name)
 
 

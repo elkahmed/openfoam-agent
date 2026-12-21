@@ -16,20 +16,23 @@ _APP = re.compile(r"^[A-Za-z][A-Za-z0-9]*Foam$")
 
 
 def generate_mesh(name: str) -> dict:
-    """Run blockMesh (and setFields when the template needs it), then checkMesh."""
+    """Run blockMesh (and setFields or snappyHexMesh when the template needs them), then
+    checkMesh."""
     path = case_dir(name)
     meta = load_meta(path)
     steps = TEMPLATES[meta["template"]].preprocess if meta.get("template") in TEMPLATES \
         else ["blockMesh"]
     if not (path / "system/blockMeshDict").exists():
         raise FoamAgentError("system/blockMeshDict is missing: restore it before meshing")
-    script = "; ".join(f"{s} > log.{s} 2>&1; rc=$?; echo STEP {s} $rc; [ $rc -eq 0 ] || exit 0"
-                       for s in steps + ["checkMesh"])
+    # a step may carry options ("snappyHexMesh -overwrite"): its log is named after the utility
+    steps = [(s.split()[0], s) for s in steps + ["checkMesh"]]
+    script = "; ".join(f"{cmd} > log.{u} 2>&1; rc=$?; echo STEP {u} $rc; [ $rc -eq 0 ] || exit 0"
+                       for u, cmd in steps)
     t0 = time.time()
     proc = docker.run(script, case=name, timeout=1800)
     status = dict(re.findall(r"STEP (\w+) (\d+)", proc.stdout))
     out: dict = {"case": name, "steps": {k: int(v) for k, v in status.items()}}
-    failed = next((s for s in steps + ["checkMesh"] if status.get(s) != "0"), None)
+    failed = next((u for u, _ in steps if status.get(u) != "0"), None)
     if failed and failed != "checkMesh":
         log = path / f"log.{failed}"
         text = log.read_text(errors="replace") if log.exists() else proc.stderr

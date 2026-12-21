@@ -3,67 +3,80 @@
   "U7.5_kEpsilon_cells12225": {
    "x_r_over_h": 6.963,
    "cp": 0.09626901333333333,
-   "case": "pitz_U7.5_kEpsilon_m1_tol0.0001"
+   "case": "pitz_U7.5_kEpsilon_m1_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U10_kEpsilon_cells12225": {
    "x_r_over_h": 7.019,
    "cp": 0.1078067,
-   "case": "pitz_U10_kEpsilon_m1_tol0.0001"
+   "case": "pitz_U10_kEpsilon_m1_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U12.5_kEpsilon_cells12225": {
    "x_r_over_h": 7.055,
    "cp": 0.11418745599999999,
-   "case": "pitz_U12.5_kEpsilon_m1_tol0.0001"
+   "case": "pitz_U12.5_kEpsilon_m1_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U15_kEpsilon_cells12225": {
    "x_r_over_h": 7.08,
    "cp": 0.11802604444444444,
-   "case": "pitz_U15_kEpsilon_m1_tol0.0001"
+   "case": "pitz_U15_kEpsilon_m1_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U20_kEpsilon_cells12225": {
    "x_r_over_h": 7.102,
    "cp": 0.12290744999999999,
-   "case": "pitz_U20_kEpsilon_m1_tol0.0001"
+   "case": "pitz_U20_kEpsilon_m1_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U5_kEpsilon_cells12225": {
    "x_r_over_h": 6.874,
    "cp": 0.074797656,
-   "case": "pitz_U5_kEpsilon_m1_tol0.0001_relax0.7"
+   "case": "pitz_U5_kEpsilon_m1_tol0.0001_relax0.7",
+   "relaxation_U": 0.7
   },
   "U10_realizableKE_cells12225": {
    "x_r_over_h": 8.173,
    "cp": 0.1147444,
-   "case": "pitz_U10_realizableKE_m1_tol0.0001"
+   "case": "pitz_U10_realizableKE_m1_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U10_RNGkEpsilon_cells12225": {
    "x_r_over_h": 7.649,
    "cp": 0.11074073999999999,
-   "case": "pitz_U10_RNGkEpsilon_m1_tol0.0001"
+   "case": "pitz_U10_RNGkEpsilon_m1_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U10_kOmegaSST_cells12225": {
    "x_r_over_h": 7.876,
    "cp": 0.11327406,
-   "case": "pitz_U10_kOmegaSST_m1_tol0.0001"
+   "case": "pitz_U10_kOmegaSST_m1_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U10_kEpsilon_cells3093": {
    "x_r_over_h": 6.969,
    "cp": 0.1230865,
-   "case": "pitz_U10_kEpsilon_m0.5_tol0.0001"
+   "case": "pitz_U10_kEpsilon_m0.5_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U10_kEpsilon_cells6113": {
    "x_r_over_h": 6.989,
    "cp": 0.11569737999999999,
-   "case": "pitz_U10_kEpsilon_m0.71_tol0.0001"
+   "case": "pitz_U10_kEpsilon_m0.71_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U10_kEpsilon_cells24170": {
    "x_r_over_h": 6.993,
    "cp": 0.09731503999999999,
-   "case": "pitz_U10_kEpsilon_m1.41_tol0.0001"
+   "case": "pitz_U10_kEpsilon_m1.41_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U10_kEpsilon_cells48900": {
    "x_r_over_h": 6.933,
    "cp": 0.08502544000000001,
-   "case": "pitz_U10_kEpsilon_m2_tol0.0001"
+   "case": "pitz_U10_kEpsilon_m2_tol0.0001",
+   "relaxation_U": 0.9
   },
   "U5_kEpsilon_cells12225_tutorial_inlet": {
    "x_r_over_h": 6.467,
@@ -72,7 +85,8 @@
    "verdict": "CONVERGED: all checks passed",
    "residual_tolerance": 1e-05,
    "iterations": 1642,
-   "inlet_turbulence": "tutorial"
+   "inlet_turbulence": "tutorial",
+   "relaxation_U": 0.7
   },
   "U15_kEpsilon_cells12225_tutorial_inlet": {
    "x_r_over_h": 7.187,
@@ -81,7 +95,8 @@
    "verdict": "CONVERGED: all checks passed",
    "residual_tolerance": 1e-05,
    "iterations": 2456,
-   "inlet_turbulence": "tutorial"
+   "inlet_turbulence": "tutorial",
+   "relaxation_U": 0.7
   }
  },
  "cavity": {
@@ -111,6 +126,35 @@
    "max_courant": 1.32905,
    "water_left_domain_m3": 1.3971770019616182e-05,
    "note": "tutorial settings (maxCo 1); the volumes are alpha.water times the cell volumes"
+  }
+ },
+ "sphere": {
+  "Re100": {
+   "cd": 1.087,
+   "tolerance": 0.05,
+   "source": "standard drag curve, Clift, Grace & Weber (1978): Cd = 24/Re (1 + 0.1935 Re^0.6305), 20 <= Re <= 260",
+   "study": {
+    "sphere_Re100_L2": {
+     "cells": 18875,
+     "cd": 1.14731,
+     "converged": true
+    },
+    "sphere_Re100_L3": {
+     "cells": 25919,
+     "cd": 1.10873,
+     "converged": true
+    },
+    "sphere_Re100_L4": {
+     "cells": 58787,
+     "cd": 1.1029,
+     "converged": true
+    },
+    "sphere_Re100_L5": {
+     "cells": 251319,
+     "cd": 1.10097,
+     "converged": true
+    }
+   }
   }
  }
 }

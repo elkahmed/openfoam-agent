@@ -58,12 +58,26 @@ STUDIES = {
                for m in ("kEpsilon", "realizableKE", "RNGkEpsilon", "kOmegaSST")],
     "relaxation": [(f"pitz_U5_kEpsilon_m1_tol{TOL_DEFAULT:g}_relax{a:g}", "pitzDaily",
                     {**pitz_params(5), "relaxation_factor": a}) for a in (0.7, 0.5)],
+    # the converged answer depends on the relaxation factor of U (momentum interpolation): runs at
+    # 10 m/s far past convergence (residual targets out of reach), one per factor
+    "relaxation_u10": [(f"pitz_U10_kEpsilon_m1_deep_relax{a:g}", "pitzDaily",
+                        {**pitz_params(10, tol=1e-8), "max_iterations": 8000,
+                         "relaxation_factor": a}) for a in (0.5, 0.7, 0.8, 0.9)],
     "cavity": [(f"cavity_Re100_N{n}", "cavity",
                 {"lid_velocity": 1.0, "nu": 1e-3, "mesh_cells": n, "delta_t": dt,
                  "end_time": CAVITY_END, "write_interval": int(round(CAVITY_END / dt / 5))})
                for n, dt in CAVITY_MESHES.items()],
     "dambreak": [("dambreak_default", "damBreak", {})],
+    # 3D sphere (snappyHexMesh): mesh study at Re = 100, then the drag curve at the finest level
+    "sphere_mesh": [(f"sphere_Re100_L{lv}", "sphere", {"surface_level": lv}) for lv in (2, 3, 4, 5)],
+    "sphere_re": [(f"sphere_Re{re:g}_L5", "sphere", {"surface_level": 5, "nu": 1 / re})
+                  for re in (20, 50, 100, 150, 200)],
 }
+
+
+def clift_cd(re: float) -> float:
+    """Standard drag curve of a sphere, Clift, Grace & Weber (1978), 20 <= Re <= 260."""
+    return 24 / re * (1 + 0.1935 * re ** 0.6305)
 
 
 def _save_csv(path: Path, header: list[str], columns: list) -> None:
@@ -176,6 +190,27 @@ def _dambreak_snapshots(name: str, rec: dict) -> None:
     rec["max_courant"] = max((c[2] for c in log.courant), default=None)
 
 
+def _sphere_outputs(name: str, rec: dict) -> None:
+    w = post.sphere_wake(name)
+    rec.update(drag_coefficient=w.get("drag_coefficient"), reynolds_number=w.get("reynolds_number"),
+               wake_length_over_d=w.get("wake_length_over_diameter"),
+               min_axial_velocity_over_U=w.get("min_axial_velocity_over_U"))
+    if rec["reynolds_number"]:
+        rec["cd_standard_curve"] = clift_cd(rec["reynolds_number"])
+        rec["cd_error_vs_standard_curve"] = rec["drag_coefficient"] / rec["cd_standard_curve"] - 1
+    shutil.copy(w["axis_csv"], DATA / f"{name}_axis.csv")
+    cd = checks.key_quantity_series(name).get("drag_coefficient")
+    if cd is not None:
+        _save_csv(DATA / f"{name}_cd.csv", ["iteration", "cd"], [cd["x"], cd["y"]])
+    d = post.sphere_slice(name)
+    keep = (d[:, 0] > -2) & (d[:, 0] < 5) & (np.abs(d[:, 1]) < 2)
+    _save_csv(DATA / f"{name}_midplane.csv", ["x", "y", "Ux", "Uy"],
+              [d[keep, 0], d[keep, 1], d[keep, 3], d[keep, 4]])
+    _, log = checks.solver_log(name)
+    rec["execution_time_s"] = log.execution_time_s
+    rec["iterations"] = len(log.times)
+
+
 def _finished_run(name: str) -> dict | None:
     """Solver results of an existing case that ran to the end, or None."""
     try:
@@ -221,6 +256,8 @@ def run_case(name: str, template: str, params: dict, recheck: bool = False) -> d
             _cavity_centrelines(name, rec)
         elif template == "damBreak":
             _dambreak_snapshots(name, rec)
+        elif template == "sphere":
+            _sphere_outputs(name, rec)
     except Exception as exc:  # keep the other cases running
         rec["error"] = f"{type(exc).__name__}: {exc}"
     finally:
@@ -250,7 +287,8 @@ def main(argv=None) -> None:
         for name, tpl, params in STUDIES[s]:
             unique[name] = (tpl, params)
     # longest cases first, so that the pool finishes as early as possible
-    order = sorted(unique, key=lambda n: (-(unique[n][1].get("mesh_refinement", 1) or 1),
+    order = sorted(unique, key=lambda n: (-unique[n][1].get("surface_level", 0),
+                                          -(unique[n][1].get("mesh_refinement", 1) or 1),
                                           unique[n][1].get("residual_tolerance", 1),
                                           -unique[n][1].get("mesh_cells", 0)))
     print(f"{len(order)} cases, {args.jobs} at a time", flush=True)

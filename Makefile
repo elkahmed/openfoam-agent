@@ -5,7 +5,7 @@ REPS   ?= 1
 JOBS   ?= 3
 CONDITIONS ?= baseline mcp mcp_only skill_only
 
-.PHONY: setup image test test-fast server cases studies figures references oracle bench grade archive summary clean
+.PHONY: setup image test test-fast server cases studies figures references oracle bench grade archive summary final codex grade-final summary-final clean
 
 setup:            ## create the virtual environment: pinned dependencies, then the package
 	python3 -m venv .venv && $(PY) -m pip install -q -r requirements.txt && $(PY) -m pip install -q --no-deps -e .
@@ -25,7 +25,7 @@ server:           ## run the MCP server on stdio (normally started by the agent)
 cases:            ## rewrite the ready-to-run cases in cases/ from the templates
 	$(PY) cases/export.py
 
-studies:          ## run every CFD study (24 cases, about 20 min with 6 in parallel)
+studies:          ## run every CFD study (32 cases, about an hour with 6 in parallel)
 	$(PY) -m studies.run_studies -j 6
 
 figures:          ## redraw every figure and table from results/studies
@@ -50,6 +50,23 @@ archive:          ## keep the transcripts, answers and grades of MODEL in result
 
 summary:          ## tables and figures of the agent experiment
 	$(PY) -m benchmark.summarize /private/tmp/openfoam_bench/$(MODEL)
+
+FINAL = /private/tmp/openfoam_bench_final
+CODEX = /private/tmp/openfoam_bench_codex
+
+final:            ## final experiment: Haiku and Sonnet, alone and with MCP + Skill, 3 runs per task
+	$(PY) -m benchmark.run --model haiku --conditions baseline mcp --reps 3 -j $(JOBS) --root $(FINAL)
+	$(PY) -m benchmark.run --model sonnet --conditions baseline mcp --reps 3 -j $(JOBS) --root $(FINAL)
+
+codex:            ## Codex pilot (uses the OpenAI account of `codex`): 1 run per task and configuration
+	$(PY) -m benchmark.run_codex --conditions baseline mcp --reps 1 -j $(JOBS) --root $(CODEX)
+
+grade-final:      ## grade the final experiment and the Codex pilot
+	$(PY) -m benchmark.grade $(FINAL) $(CODEX)
+
+summary-final:    ## tables and figure of the final experiment (results/*/final_models*)
+	$(PY) -m benchmark.summarize --models --prefix final "Claude Code, Haiku 5.5=$(FINAL)/haiku" \
+	  "Claude Code, Sonnet 5.5=$(FINAL)/sonnet" "Codex, GPT-6.2=$(CODEX)/codex"
 
 clean:            ## remove the simulation cases (results/ is kept)
 	rm -rf runs

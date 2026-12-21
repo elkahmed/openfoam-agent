@@ -140,7 +140,82 @@ The two pull requests were merged into `main`. The tag `experiments-haiku` marks
 - **`cases/`.** The three cases, as `create_case` writes them, with `Allrun` and `Allclean`;
   `make cases` rewrites them and a test checks that they are up to date.
 
+## 2026-12-20 and 21: the weak points
+
+We listed the weak points of the project after the first experiment and worked on each.
+
+- **A 3D case.** The `sphere` template: laminar flow past a sphere, meshed by snappyHexMesh
+  around an analytic sphere, with the drag coefficient as its key quantity. The study at
+  Re = 100 converges to Cd = 1.101 on four meshes, 1.3 % above the standard drag curve of
+  Clift, Grace & Weber (1978); from Re = 20 to 200 it stays within 0.7 to 1.5 % of it. Two
+  tasks use it (L1-sphere, L3-sphere with the wall made slip); the Skill says nothing about it.
+- **Boundary conditions.** The plausibility check now compares the role of the condition on
+  each patch with the template's: a wall made slip, an inlet that no longer imposes its
+  velocity or a pressure no longer fixed anywhere is flagged.
+- **A flaw in the first experiment.** Reading transcripts for the audit of the grader, we found
+  that the agent's folder held `task.json`, with the injected fault and the expected answer, and
+  that the folder's name named the task. 28 of the 84 level-3 runs read it (none with the full
+  system). The runner now gives the agent a folder named by a hash, with only the starting case,
+  and keeps the task in a separate record folder.
+- **Audit of the grader.** 28 runs of the first experiment, two per task, were read against the
+  grader: it agrees on the outcome of all 28 (`docs/grader_audit.md`). The reading was done
+  with an AI assistant; a blind reading by a team member is still to do.
+- **More models, and another agent.** The final experiment runs the 16 tasks with Claude Haiku
+  5.5 and Claude Sonnet 5.5 (three runs per task and configuration) and a pilot with OpenAI's
+  Codex CLI (one run per task and configuration). Claude Opus 5.5 was left out: about
+  0.30 USD per run, and it used up the usage quota after two runs.
+- **Problems met on the way.** Two 5-hour usage limits stopped runs, which were run again (the
+  runner now stops at the first answer that reports the limit). Grading the first model while
+  the second ran overloaded the machine: two Sonnet runs timed out and were run again alone, as
+  was one run hit by a network error. The grader read the imposed velocity only from a
+  `fixedValue` condition and rejected two spheres built with `freestreamVelocity`; it now
+  reads the free-stream conditions too, and both runs pass. Codex refused every MCP tool call
+  until its tools were approved in advance, since nobody can approve them in a headless run.
+- **Two corrections of the grader, from the failures of the final experiment.** Four
+  answers to L3-short named the cause in words the keyword list missed ("would have stopped at
+  60 iterations", "only 60 iterations"); the list now has them, and the grader takes the
+  expected answers from the current task list rather than from the copy made at run time. An
+  answer that only gives the fix still does not count, and no answer of the first experiment
+  changes. Two Sonnet runs wrote the sphere's `controlDict` on one line: the grader's
+  continued run then restarted from time 0 and failed, so the runs were judged not converged
+  without being checked. The grader now edits the file with the dictionary parser; both runs
+  pass (Cd within 0.3 and 0.7 % of the drag curve, unchanged when continued).
+- **The relaxation factor changes the converged result.** Agents that lowered the relaxation
+  factor of U and ran far past convergence still ended 0.7 % from our reference pressure rise.
+  Run for 8 000 iterations at 10 m/s, each factor settles on its own C_p (0.10757 at 0.9,
+  0.10636 at 0.5), while x_r stays within 0.1 %: OpenFOAM's face fluxes keep a trace of the
+  relaxed momentum equation (`studies`: `relaxation_u10`). The grader now judges a run with
+  another factor than its reference by x_r alone, and continues it for 500 iterations: it has
+  settled if C_p stays within 0.5 % at every iteration (checked on the study histories: no
+  stopping point more than 0.75 % from the final value passes, nor the oscillating run at
+  5 m/s). One Codex run at a factor of 0.3 had x_r within 0.04 % and C_p 2.4 % lower.
+- **Three more faults of the grader.** A sphere run read from a time folder left by an earlier
+  run (the agent had restarted the repaired case from 0); a sphere mesh written by a Python
+  script, with no meshing dictionary, not recognised as a sphere; and fields written in binary,
+  which the grader could not read. All three are corrected and tested.
+- **The seven corrections together** changed 19 runs of the final experiment, all from failed
+  to solved: 12 of the agents alone, 7 with the tools. No run of the first experiment changed.
+  The oracle still passes 16 of 16, the naive control is still rejected on 5 of 5.
+- **Final results.** Solved alone / with the MCP server and Skill, false claims alone / with:
+  Haiku 17 / 46 of 48, 26 / 0; Sonnet 22 / 44 of 48, 23 / 4; Codex 15 / 14 of 16, 0 / 1. On the
+  14 tasks of the first experiment, Haiku gives exactly its earlier results (12 and 40 of 42).
+- **Sonnet goes round the tools.** With the MCP server, Sonnet started the solver in the shell
+  in 14 of 48 runs, mostly while repairing a case; those runs hold all 4 of its false claims,
+  each from a run stopped by the tutorial's tolerance. Through `run_solver` only: 34 of 34
+  solved. In one run `check_convergence` said NOT CONVERGED eight times; the agent deleted the
+  monitor files, which held data from earlier runs appended in the shell, until the verdict was
+  CONVERGED WITH WARNINGS (the result was in fact converged). Haiku started the solver in the
+  shell in 3 runs, Codex in none.
+- **Codex checks by itself.** Alone, it tightened tolerances, lowered relaxation factors, ran
+  thousands of iterations and solved 15 of 16 tasks; the tools halved its output tokens but
+  added no success. Its one false claim with the tools is a limit of our check: on the finest
+  mesh of L2-mesh at a factor of 0.5, `check_convergence` passed a pressure rise that still
+  drifted by 0.8 % over 500 more iterations.
+- **The safeguards in use.** No run was refused by the retry limit (in 4 runs a case used the
+  three runs allowed). The plausibility warning appeared in 6 runs of Haiku and Codex, on the
+  reversed gravity and the slip wall; Sonnet never called `inspect_case` on those tasks.
+
 ## Still to do
 
-- Technical report, demo video, final slides, the table of who did what.
-- Option: a second agent (for example Codex) on the same MCP server, or a second model.
+- Blind reading of the grader audit by a team member.
+- Demo video, the table of who did what, final review of the report and slides.

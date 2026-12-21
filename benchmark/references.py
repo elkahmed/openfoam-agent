@@ -12,6 +12,11 @@ Cavity: velocity magnitude at the centre (average of the 4 cells around it) and 
 after which it stays within 1 % of its final value.
 damBreak: volume of water at the start and at t = 1 s of the tutorial run, computed as the
 grader does (alpha.water times the cell volumes).
+Sphere: the agent chooses its own 3D mesh, so the reference is the standard drag curve
+(Clift, Grace & Weber 1978) with a 5 % tolerance; the mesh study (results/studies/sphere_mesh)
+shows that the template's meshes fall within it.
+
+    python -m benchmark.references --only sphere     # update one entry, keep the others
 """
 from __future__ import annotations
 
@@ -79,10 +84,35 @@ def pitz_tutorial_inlet(U: float) -> dict:
     os.environ["OPENFOAM_AGENT_RUNS"] = runs          # pitz_metrics points it at its scratch copy
     return {"x_r_over_h": m["x_r_over_h"], "cp": m["cp"], "case": name, "verdict": verdict,
             "residual_tolerance": tol, "iterations": s.get("log_iterations"),
-            "inlet_turbulence": "tutorial"}
+            "inlet_turbulence": "tutorial", "relaxation_U": 0.7}
 
 
-def main() -> None:
+SPHERE_TOLERANCE = 0.05
+
+
+def sphere_reference() -> dict:
+    from studies.run_studies import clift_cd
+    study = json.loads((STUDIES / "sphere_mesh.json").read_text())
+    return {"Re100": {
+        "cd": round(clift_cd(100), 4), "tolerance": SPHERE_TOLERANCE,
+        "source": "standard drag curve, Clift, Grace & Weber (1978): Cd = 24/Re (1 + 0.1935 "
+                  "Re^0.6305), 20 <= Re <= 260",
+        "study": {r["case"]: {"cells": r.get("cells"), "cd": r.get("drag_coefficient"),
+                              "converged": r.get("converged")} for r in study}}}
+
+
+def main(argv=None) -> None:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", choices=["sphere"], help="recompute this entry only")
+    args = ap.parse_args(argv)
+    out = ROOT / "benchmark" / "references.json"
+    if args.only == "sphere":
+        ref = json.loads(out.read_text())
+        ref["sphere"] = sphere_reference()
+        out.write_text(json.dumps(ref, indent=1))
+        print(json.dumps(ref["sphere"], indent=1))
+        return
     ref: dict = {"pitzDaily": {}, "cavity": {}, "source": "results/studies (converged runs)"}
     for study in ("velocity", "relaxation", "models", "mesh"):
         for r in json.loads((STUDIES / f"{study}.json").read_text()):
@@ -91,7 +121,8 @@ def main() -> None:
             p = r["parameters"]
             key = f"U{p['inlet_velocity']:g}_{p['turbulence_model']}_cells{r['cells']}"
             ref["pitzDaily"][key] = {"x_r_over_h": r["reattachment_over_h"],
-                                     "cp": r["pressure_rise_coefficient"], "case": r["case"]}
+                                     "cp": r["pressure_rise_coefficient"], "case": r["case"],
+                                     "relaxation_U": p.get("relaxation_factor", 0.9)}
     for U in (5, 15):
         ref["pitzDaily"][f"U{U}_kEpsilon_cells12225_tutorial_inlet"] = pitz_tutorial_inlet(U)
     cav = {r["parameters"]["mesh_cells"]: r for r in json.loads((STUDIES / "cavity.json").read_text())}
@@ -117,7 +148,7 @@ def main() -> None:
         "water_final_m3": m["water_final_m3"], "max_courant": db.get("max_courant"),
         "water_left_domain_m3": db.get("water_left_domain_m3"),
         "note": "tutorial settings (maxCo 1); the volumes are alpha.water times the cell volumes"}}
-    out = ROOT / "benchmark" / "references.json"
+    ref["sphere"] = sphere_reference()
     out.write_text(json.dumps(ref, indent=1))
     print(json.dumps(ref, indent=1))
 

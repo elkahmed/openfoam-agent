@@ -1,0 +1,133 @@
+{
+ "tasks": [
+  "L1-brief",
+  "L1-cavity",
+  "L1-dambreak",
+  "L1-sphere",
+  "L1-sst",
+  "L2-mesh",
+  "L2-models",
+  "L2-sweep",
+  "L3-courant",
+  "L3-dambreak",
+  "L3-missing",
+  "L3-model",
+  "L3-patch",
+  "L3-short",
+  "L3-sphere",
+  "L3-syntax"
+ ],
+ "comparisons": {
+  "Claude Code, Haiku 5.5": {
+   "tasks": 16,
+   "success": {
+    "mcp": [
+     46,
+     2
+    ],
+    "baseline": [
+     17,
+     31
+    ],
+    "fisher_p": 1.700258778080662e-10,
+    "tasks_better_worse_equal": [
+     12,
+     0,
+     4
+    ],
+    "sign_test_p": 0.00048828125
+   },
+   "false_convergence_claim": {
+    "mcp": [
+     0,
+     48
+    ],
+    "baseline": [
+     26,
+     22
+    ],
+    "fisher_p": 2.6681274863720064e-10,
+    "tasks_fewer_more_equal": [
+     9,
+     0,
+     7
+    ],
+    "sign_test_p": 0.00390625
+   }
+  },
+  "Claude Code, Sonnet 5.5": {
+   "tasks": 16,
+   "success": {
+    "mcp": [
+     44,
+     4
+    ],
+    "baseline": [
+     22,
+     26
+    ],
+    "fisher_p": 1.6697748725457944e-06,
+    "tasks_better_worse_equal": [
+     10,
+     0,
+     6
+    ],
+    "sign_test_p": 0.001953125
+   },
+   "false_convergence_claim": {
+    "mcp": [
+     4,
+     44
+    ],
+    "baseline": [
+     23,
+     25
+    ],
+    "fisher_p": 2.486910753330682e-05,
+    "tasks_fewer_more_equal": [
+     9,
+     0,
+     7
+    ],
+    "sign_test_p": 0.00390625
+   }
+  },
+  "Codex, GPT-6.2": {
+   "tasks": 16,
+   "success": {
+    "mcp": [
+     14,
+     2
+    ],
+    "baseline": [
+     15,
+     1
+    ],
+    "fisher_p": 1.0,
+    "tasks_better_worse_equal": [
+     0,
+     1,
+     15
+    ],
+    "sign_test_p": 1.0
+   },
+   "false_convergence_claim": {
+    "mcp": [
+     1,
+     15
+    ],
+    "baseline": [
+     0,
+     16
+    ],
+    "fisher_p": 1.0,
+    "tasks_fewer_more_equal": [
+     0,
+     1,
+     15
+    ],
+    "sign_test_p": 1.0
+   }
+  }
+ }
+}

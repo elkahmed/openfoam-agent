@@ -4,9 +4,15 @@ Every condition gets the same prompt, the same Docker image and the same startin
 "baseline" has only Claude Code's built-in tools (shell, file editing); "mcp" adds the
 openfoam MCP server and the openfoam-cfd Skill. The ablation separates the two:
 "mcp_only" has the MCP server without the Skill, "skill_only" the Skill without the server.
+
+The workspace holds only what the agent needs: the starting case (runs/), the MCP
+configuration and, if any, the Skill. The task's definition (its fault, the expected answer)
+goes to a separate record folder (`write_record`), and the workspace's name says nothing of
+the task (`workspace_name`): in the first experiment, both were in the agent's folder.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -28,6 +34,18 @@ def get_task(task_id: str) -> dict:
     raise KeyError(f"unknown task {task_id}; tasks: {[t['id'] for t in TASKS]}")
 
 
+def workspace_name(model: str, condition: str, task_id: str, rep: int) -> str:
+    """A folder name that does not reveal the task (e.g. not 'L3-courant')."""
+    return hashlib.sha256(f"{model}/{condition}/{task_id}/{rep}".encode()).hexdigest()[:12]
+
+
+def write_record(record: Path, task: dict, condition: str, workspace: Path) -> None:
+    """The task's definition, for the grader, outside the agent's workspace."""
+    record.mkdir(parents=True, exist_ok=True)
+    (record / "task.json").write_text(json.dumps(
+        {"task": task, "condition": condition, "workspace": str(workspace)}, indent=1))
+
+
 def preamble(workdir: Path) -> str:
     """Environment description given to the agent in both conditions (identical)."""
     runs = workdir / "runs"
@@ -47,7 +65,8 @@ def preamble(workdir: Path) -> str:
 
 
 def prepare(task: dict, condition: str, workdir: Path) -> Path:
-    """Create the workspace, inject the task's starting case and configure the agent."""
+    """Create the workspace, inject the task's starting case and configure the agent. The
+    task itself is not written there: see write_record."""
     if condition not in CONDITIONS:
         raise ValueError(f"condition must be one of {CONDITIONS}")
     if workdir.exists():
@@ -68,7 +87,6 @@ def prepare(task: dict, condition: str, workdir: Path) -> Path:
         skill = workdir / ".claude" / "skills" / "openfoam-cfd"
         skill.mkdir(parents=True)
         shutil.copy(ROOT / ".claude" / "skills" / "openfoam-cfd" / "SKILL.md", skill / "SKILL.md")
-    (workdir / "task.json").write_text(json.dumps({"task": task, "condition": condition}, indent=1))
     return workdir
 
 
