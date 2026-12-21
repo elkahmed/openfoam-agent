@@ -3,6 +3,7 @@
 \small
 \caption{Under-relaxation at U = 5 m/s (Re\_h = 12 700, k-epsilon, residual tolerance 1e-4)}
 \label{tab:relaxation_study}
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{lrrrrrr}
 \toprule
 relaxation factor & iterations & stopped by residualControl & change of dp, last 10 \% & x\_r / h & C\_p & verdict \\
@@ -12,5 +13,6 @@ relaxation factor & iterations & stopped by residualControl & change of dp, last
 0.5 & 2 014 & yes & 0.0592 & 6.85 & 0.0766 & NOT CONVERGED \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \par\smallskip\footnotesize With the tutorial factor 0.9 the SIMPLE iterations oscillate; 0.7 settles them; with 0.5 the residuals fall below the tolerance while the solution still drifts.
 \end{table}

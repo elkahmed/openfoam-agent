@@ -3,6 +3,7 @@
 \small
 \caption{Effect of the residual tolerance on pitzDaily (k-epsilon, 12 225 cells)}
 \label{tab:tolerance_study}
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{lrrrrrrrrr}
 \toprule
 U (m/s) & residual tol. & iterations & stopped by residualControl & p\_in - p\_out (m2/s2) & C\_p & change of dp, last 10 \% & x\_r / h & verdict & solver time (s) \\
@@ -15,5 +16,6 @@ U (m/s) & residual tol. & iterations & stopped by residualControl & p\_in - p\_o
 15 & 1.00e-05 & 5 000 & no & -13.2 & 0.118 & 3.10e-05 & 7.08 & CONVERGED WITH WARNINGS & 274 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \par\smallskip\footnotesize C\_p = (p\_out - p\_in) / (0.5 U^2). Verdict from check\_convergence: residuals, mass conservation, and change of the pressure difference below 1 \% over the last 10 \% of the iterations.
 \end{table}

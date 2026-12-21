@@ -3,6 +3,7 @@
 \small
 \caption{Lid-driven cavity at Re = 100 against Ghia et al. (1982)}
 \label{tab:cavity_validation}
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{lrrrrrrrrr}
 \toprule
 mesh & cells & time step (s) & Courant & u: RMS error & u: max error & v: RMS error & v: max error & |U| centre / U\_lid & verdict \\
@@ -13,5 +14,6 @@ mesh & cells & time step (s) & Courant & u: RMS error & u: max error & v: RMS er
 128 x 128 & 16 384 & 6.25e-04 & 0.8 & 0.00237 & 0.00482 & 0.00498 & 0.00914 & 0.217 & CONVERGED \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \par\smallskip\footnotesize Errors are differences in velocity divided by the lid velocity, at the 15 interior points of Ghia's Tables I (u on x = L/2) and II (v on y = L/2); icoFoam, t = 5 s. Ghia's centre values give |U| / U\_lid = 0.2129.
 \end{table}

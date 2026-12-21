@@ -3,15 +3,16 @@
 \small
 \caption{The 20 tools of the openfoam MCP server}
 \label{tab:mcp_tools}
-\begin{tabular}{lll}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lp{3.2cm}p{7.6cm}}
 \toprule
 tool & arguments & purpose \\
 \midrule
 list\_templates &  & List the case templates (pitzDaily, cavity, damBreak) with their solver, physics, and the parameters that configure\_case accepts (units, defaults, allowed ranges) \\
-create\_case & name, template, parameters, overwrite & Create a new case folder from a template and optionally set parameters, e.g. create\_case("pitz\_U15", "pitzDaily", {"inlet\_velocity": 15}) \\
+create\_case & name, template, parameters, overwrite & Create a new case folder from a template and optionally set parameters, e.g. create\_case("pitz\_U15", "pitzDaily", \{"inlet\_velocity": 15\}) \\
 list\_cases &  & List existing cases with their template, mesh status and last action \\
 inspect\_case & name & Read a case: files, solver, parameters (with derived Reynolds number), boundary conditions per field and patch, mesh, numerics, problems\_found (syntax errors, missing files, patch-name mismatches...) and plausibility\_warnings (physical settings that differ from the template: gravity, inflow direction, fluid properties), without running anything \\
-configure\_case & name, parameters & Set template parameters, e.g. {"inlet\_velocity": 15, "turbulence\_model": "kOmegaSST"} \\
+configure\_case & name, parameters & Set template parameters, e.g. \{"inlet\_velocity": 15, "turbulence\_model": "kOmegaSST"\} \\
 set\_boundary\_condition & name, field, patch, type, value, extra & Replace the boundary condition of one patch in 0/<field>, e.g. field="U", patch="inlet", type="fixedValue", value=[15, 0, 0] \\
 set\_parameter & name, file, entry, value & Set any entry of an OpenFOAM dictionary file, e.g. file="system/controlDict", entry="endTime", value="1000"; nested entries use '/', e.g. entry= "relaxationFactors/equations/U" \\
 read\_case\_file & name, file, tail\_lines & Read a file of the case (e.g. "system/fvSolution" or "log.simpleFoam"); tail\_lines returns only the last lines (useful for logs) \\
@@ -29,4 +30,5 @@ write\_report & name, request, conclusions & Write <case>/results/report.md: set
 get\_run\_history & name, last & What was done so far (case creation, changes, runs, check verdicts), newest last \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}

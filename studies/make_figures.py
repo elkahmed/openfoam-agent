@@ -70,8 +70,11 @@ def fmt(v, digits=3) -> str:
 
 
 def write_table(stem: str, header: list[str], rows: list[list], caption: str,
-                notes: str | None = None) -> None:
-    """One table, three formats: CSV (raw values), Markdown and LaTeX (formatted)."""
+                notes: str | None = None, wrap: dict[int, str] | None = None) -> None:
+    """One table, three formats: CSV (raw values), Markdown and LaTeX (formatted).
+
+    In LaTeX, the columns listed in `wrap` (index: width, e.g. "7cm") wrap their text, and a
+    table wider than the line is scaled down to fit (adjustbox package)."""
     TAB.mkdir(parents=True, exist_ok=True)
     with open(TAB / f"{stem}.csv", "w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
@@ -92,16 +95,18 @@ def write_table(stem: str, header: list[str], rows: list[list], caption: str,
     (TAB / f"{stem}.md").write_text("\n".join(md) + "\n")
 
     def tex(s: str) -> str:
-        for a, b in (("\\", r"\textbackslash{}"), ("%", r"\%"), ("_", r"\_"), ("&", r"\&"),
-                     ("#", r"\#"), ("~", r"\~{}")):
-            s = s.replace(a, b)
-        return s
-    cols = "".join("r" if r else "l" for r in right)
+        rep = {"\\": r"\textbackslash{}", "%": r"\%", "_": r"\_", "&": r"\&", "#": r"\#",
+               "~": r"\~{}", "{": r"\{", "}": r"\}", "$": r"\$", "^": r"\^{}"}
+        return re.sub(r"[\\%_&#~{}$^]", lambda m: rep[m.group()], s)
+    wrap = wrap or {}
+    cols = "".join(f"p{{{wrap[i]}}}" if i in wrap else "r" if r else "l"
+                   for i, r in enumerate(right))
     lines = [r"\begin{table}[htbp]", r"\centering", r"\small", f"\\caption{{{tex(caption)}}}",
-             f"\\label{{tab:{stem}}}", f"\\begin{{tabular}}{{{cols}}}", r"\toprule",
+             f"\\label{{tab:{stem}}}", r"\begin{adjustbox}{max width=\linewidth}",
+             f"\\begin{{tabular}}{{{cols}}}", r"\toprule",
              " & ".join(tex(h) for h in header) + r" \\", r"\midrule"]
     lines += [" & ".join(tex(c) for c in r) + r" \\" for r in txt]
-    lines += [r"\bottomrule", r"\end{tabular}"]
+    lines += [r"\bottomrule", r"\end{tabular}", r"\end{adjustbox}"]
     if notes:
         lines.append(f"\\par\\smallskip\\footnotesize {tex(notes)}")
     lines.append(r"\end{table}")
@@ -620,7 +625,8 @@ def tool_table() -> None:
     rows = [[t.name, ", ".join(t.input_schema.get("properties", {})), first_sentence(t.description)]
             for t in tools]
     write_table("mcp_tools", ["tool", "arguments", "purpose"], rows,
-                f"The {len(rows)} tools of the openfoam MCP server")
+                f"The {len(rows)} tools of the openfoam MCP server",
+                wrap={1: "3.2cm", 2: "7.6cm"})
 
 
 def main() -> None:
