@@ -69,6 +69,8 @@ def test_pitzdaily_end_to_end(runs):
     assert oa.run_solver("pz")["status"] == "completed"
     conv = oa.check_convergence("pz")
     assert conv["converged"] and conv["verdict"].startswith("CONVERGED"), conv["verdict"]
+    mass = next(c for c in conv["checks"] if c["check"] == "mass conservation")
+    assert mass["unit"] == "%" and mass["value"] < mass["threshold"] == 0.1
     xr = oa.compute_reattachment("pz")
     # converged reference of the studies (results/tables/velocity_sweep.md): 7.02 h
     assert xr["reattachment_over_step_height"] == pytest.approx(7.02, rel=0.02)
@@ -77,6 +79,7 @@ def test_pitzdaily_end_to_end(runs):
     assert any(f.endswith("pressure_field.png") for f in files)
     report = oa.write_report("pz", request="pitzDaily at 10 m/s", conclusions="test")
     text = (runs / "pz" / "results" / "report.md").read_text()
+    assert "%, limit 0.1 %)" in text
     assert "Convergence" in text and "pass" in text, report
 
 

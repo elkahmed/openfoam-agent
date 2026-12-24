@@ -155,7 +155,8 @@ def write_report(name: str, request: str | None = None, conclusions: str | None 
     for c in conv["checks"]:
         detail = c["detail"]
         if "value" in c and "threshold" in c:
-            detail += f" (value {c['value']:.3g}, limit {c['threshold']:.3g})"
+            unit = f" {c['unit']}" if c.get("unit") else ""
+            detail += f" (value {c['value']:.3g}{unit}, limit {c['threshold']:.3g}{unit})"
         status = "FAIL" if not c["passed"] else "pass, with warning" if c.get("warning") else "pass"
         if c.get("warning"):
             detail += f"; {c['warning']}"

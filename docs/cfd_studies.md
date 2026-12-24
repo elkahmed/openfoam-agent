@@ -96,7 +96,7 @@ velocity on every mesh and within 0.5 % (RMS) from 40 x 40 on
 ## damBreak
 
 interFoam with the tutorial settings (2 268 cells, adaptive time step): 2.16 % of the water
-splashes out through the open top, and the water balance closes within 0.0003 %.
+splashes out through the open top, and the water balance closes with an error of 0.0002 %.
 
 ![damBreak](../results/figures/dambreak_snapshots.png)
 

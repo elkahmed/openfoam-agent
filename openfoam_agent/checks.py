@@ -340,12 +340,14 @@ def check_convergence(name: str) -> dict:
     path = case_dir(name)
     checks = []
 
-    def add(check, passed, detail, value=None, threshold=None, advice=None):
+    def add(check, passed, detail, value=None, threshold=None, advice=None, unit=None):
         c = {"check": check, "passed": passed, "detail": detail}
         if value is not None:
             c["value"] = value
         if threshold is not None:
             c["threshold"] = threshold
+        if unit:
+            c["unit"] = unit
         if advice and not passed:
             c["advice"] = advice
         checks.append(c)
@@ -391,8 +393,9 @@ def check_convergence(name: str) -> dict:
     try:
         mb = check_mass_balance(name)
         val = mb.get("imbalance_pct", mb.get("change_pct", mb.get("max_in_final_window")))
+        # give the unit: some agents read 0.00026 % as a flow rate, or as a fraction
         add("mass conservation", mb["passed"], mb["method"], val,
-            mb.get("limit_pct", mb.get("limit")),
+            mb.get("limit_pct", mb.get("limit")), unit="%" if "limit_pct" in mb else None,
             advice="flow rates do not balance: the solution is not converged or a boundary "
                    "condition is wrong")
     except FoamAgentError as exc:

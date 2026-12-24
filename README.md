@@ -120,7 +120,7 @@ Two rules are written in the code, so the agent cannot skip them inside the tool
 |---|---|---|
 | pitzDaily, k-epsilon | experiment of Pitz & Daily (1983): reattachment at 7 step heights | 7.02 step heights |
 | cavity, Re = 100 | Ghia et al. (1982): velocity profiles | within 1.3 % of the lid velocity |
-| damBreak | conservation of the water | balance closed within 0.0003 % |
+| damBreak | conservation of the water | balance closed, error of 0.0002 % |
 | sphere, Re = 100 | standard drag curve (Clift et al., 1978): Cd = 1.087 | Cd = 1.101 (+1.3 %) |
 
 The studies also show why the check above matters: with the residual tolerance of the tutorial

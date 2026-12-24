@@ -52,7 +52,7 @@ CFD studies (`studies/`), validation data (`validation/ghia1982_re100.csv`), ben
 | Setting `relaxationFactors/equations/".*"` added a second entry instead of changing the existing one | quoted regular-expression keys were not matched | key paths are split and unquoted before the lookup |
 | Cavity runs failed the mass check | the check used the largest continuity error of the whole run, which comes from the impulsive start | the check uses the last part of the run |
 | damBreak failed the Courant check (1.33 > 1) | with an adaptive time step the Courant number overshoots maxCo for single steps | limit of 1.5 x maxCo for adaptive time steps |
-| damBreak lost 2.16 % of its water | water splashes out through the open top boundary between 0.3 and 0.6 s | a monitor integrates the water flux through the top; the balance closes within 0.0003 % |
+| damBreak lost 2.16 % of its water | water splashes out through the open top boundary between 0.3 and 0.6 s | a monitor integrates the water flux through the top; the balance closes with an error of 0.0002 % |
 | Realizable k-epsilon had no reattachment length | it reattaches on the inclined wall of the contraction, outside the straight part of the lower wall that was searched | the search follows the whole lower wall with the wall shear stress along the wall |
 | Cavity figures failed on the 128 x 128 mesh | cell centres are written with 6 significant digits, so equal coordinates differ in the last digit and the grid could not be rebuilt by sorting | cells are placed on the grid from their coordinates |
 | Pure water (alpha = 1) and round-off values just below 0 were left blank in the damBreak figures | contour levels did not include the extreme values | padded contour levels |
@@ -247,6 +247,10 @@ the midterm defense.
   command but not the container, so the solver kept using the processor and could write in the
   case folder during the next run. The container now has a name and is killed, and the run counts
   as one of the three attempts.
+- **A value without its unit.** `check_convergence` gave the mass imbalance as `0.00026`, without
+  saying that it is a percentage. In their answers some agents wrote it in m³/s, or multiplied it
+  by 100 (0.04 % instead of 0.0004 %). No verdict was affected, and the grader does not read this
+  value. The tool now gives the unit.
 - **Small fixes.** Reading the velocity probes failed when the solver had stopped before writing
   any. The documentation of the grader said that the pressure rise changes by 1.3 % between the
   relaxation factors 0.9 and 0.5: it is 1.1 % (1.3 % is the difference with the reference run).
