@@ -38,10 +38,10 @@ def arrow(ax, a, b, text=None, both=False, offset=(0, 0.07)):
 
 
 def main() -> None:
-    fig = plt.figure(figsize=(7.4, 3.35))
+    fig = plt.figure(figsize=(7.4, 3.0))
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, 7.4)
-    ax.set_ylim(0, 3.35)
+    ax.set_ylim(0.15, 3.15)
     ax.axis("off")
     box(ax, 0.05, 2.15, 1.30, 0.95, "User", ["one request in", "plain English"])
     box(ax, 0.05, 0.55, 1.30, 0.95, "Report", ["results, figures,", "checks, limits"])
@@ -62,7 +62,7 @@ def main() -> None:
     arrow(ax, (1.80, 2.05), (1.02, 1.50))
     arrow(ax, (5.60, 2.62), (6.05, 2.62), both=True)
     arrow(ax, (5.60, 1.02), (6.05, 1.02), both=True)
-    ax.text(0.05, 0.18, "Light blue: what we developed. The agent itself is not modified.", ha="left",
+    ax.text(0.05, 0.21, "Light blue: what we developed. The agent itself is not modified.", ha="left",
             va="bottom", fontsize=8.6, color=pl.INK)
     pl.save(fig, FIG / "architecture")
 
