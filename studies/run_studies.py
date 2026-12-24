@@ -166,7 +166,6 @@ def _dambreak_snapshots(name: str, rec: dict) -> None:
     path = case_mod.case_dir(name)
     post.read_fields(name, ("alpha.water",))           # writes cell centres at the latest time
     times = case_mod._time_dirs(path)
-    C = None
     from openfoam_agent import foamdict as fd
     C = fd.read_internal_field(path / times[-1] / "C")
     wanted = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]

@@ -86,7 +86,7 @@ def write_report(name: str, request: str | None = None, conclusions: str | None 
                 key_results.append(("Reynolds number U D / nu", f"{w['reynolds_number']:g}"))
         except FoamAgentError as exc:
             key_results.append(("Wake length behind the sphere", f"not computed ({exc})"))
-    for key, s in key_quantity_series(name).items():
+    for s in key_quantity_series(name).values():
         key_results.append((s["label"].capitalize(), f"{s['y'][-1]:.6g} {s['unit']}"))
     if log.converged_message:
         key_results.append(("Solver message", log.converged_message))

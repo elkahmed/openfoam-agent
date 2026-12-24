@@ -11,7 +11,6 @@ import argparse
 import json
 import os
 import time
-from pathlib import Path
 
 from .run import DEFAULT_ROOT
 from .workspace import TASKS, get_task, prepare, write_record

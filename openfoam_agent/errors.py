@@ -8,3 +8,7 @@ class FoamAgentError(Exception):
 
 class FoamSyntaxError(FoamAgentError):
     """An OpenFOAM dictionary file could not be parsed."""
+
+
+class FoamTimeoutError(FoamAgentError):
+    """A command ran longer than its time limit and was stopped."""

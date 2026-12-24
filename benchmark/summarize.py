@@ -36,6 +36,8 @@ PREFIX = "experiment"
 
 def json_name(name: str) -> str:
     return f"{name}.json" if PREFIX == "experiment" else f"{PREFIX}_{name}.json"
+
+
 #: (A, B, what A vs B measures): the main comparison, then the ablation
 COMPARISONS = (("mcp", "baseline", "MCP server and Skill vs Claude Code alone"),
                ("mcp_only", "baseline", "MCP server alone vs Claude Code alone"),
@@ -413,7 +415,7 @@ def models(groups: dict[str, list[dict]], tasks_kept: set[str] | None = None) ->
                "these runs: solved", "these runs: false convergence claims",
                "shell calls per run", "failed tool calls per run", "output tokens per run"]
     cols = []
-    for label, gs in groups.items():
+    for gs in groups.values():
         cg = [g for g in gs if g["condition"] == "mcp" and g["task"] in common]
         use = [tool_use(Path(g["_dir"])) for g in cg]
         shell = [g for g, u in zip(cg, use) if u["shell_solver_runs"]]

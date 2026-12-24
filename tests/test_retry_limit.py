@@ -7,7 +7,7 @@ import pytest
 from mcp import Client
 
 from openfoam_agent import config, history, run
-from openfoam_agent.errors import FoamAgentError
+from openfoam_agent.errors import FoamAgentError, FoamTimeoutError
 from openfoam_agent.server import mcp
 
 
@@ -59,3 +59,19 @@ def test_the_agent_cannot_lift_the_limit(runs):
     assert set(tool.input_schema["properties"]) == {"name"}
     assert f"{config.MAX_ATTEMPTS} times" in tool.description
     assert result.is_error and "run refused" in result.content[0].text
+
+
+def test_a_run_stopped_by_the_time_limit_counts_as_an_attempt(runs, monkeypatch):
+    case = runs / "c"
+    (case / "constant" / "polyMesh").mkdir(parents=True)
+    (case / "constant" / "polyMesh" / "faces").touch()
+    (case / "system").mkdir()
+    (case / "system" / "controlDict").write_text("application simpleFoam;\nstartTime 0;\n")
+
+    def too_long(*args, **kwargs):
+        raise FoamTimeoutError("command timed out")
+    monkeypatch.setattr(run.docker, "run", too_long)
+    with pytest.raises(FoamAgentError, match="simpleFoam was stopped after 5 s"):
+        run.run_solver("c", timeout_s=5)
+    assert run.attempts_without_convergence("c") == 1
+    assert history.read("c", last=1)[0]["status"] == "timeout"

@@ -1,8 +1,11 @@
-"""End-to-end runs in Docker: cavity (fast) and fault detection on pitzDaily."""
+"""End-to-end runs in Docker: the tutorial cases, the detection of faults, the time limit."""
+import subprocess
+
 import pytest
 
 import openfoam_agent as oa
-from openfoam_agent.errors import FoamAgentError
+from openfoam_agent import docker
+from openfoam_agent.errors import FoamAgentError, FoamTimeoutError
 
 pytestmark = pytest.mark.docker
 
@@ -88,3 +91,11 @@ def test_reversed_gravity_converges_but_is_flagged(runs):
     conv = oa.check_convergence("dbg")
     assert conv["converged"], conv["verdict"]
     assert conv["verdict"].startswith("CONVERGED WITH WARNINGS") and "gravity" in conv["verdict"]
+
+
+def test_the_time_limit_stops_the_container(runs, monkeypatch):
+    monkeypatch.setattr(docker, "_container_name", lambda: "openfoam-agent-test-time-limit")
+    with pytest.raises(FoamTimeoutError, match="timed out after 3 s"):
+        docker.run("sleep 60", timeout=3)
+    names = subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True)
+    assert "openfoam-agent-test-time-limit" not in names.stdout.split()

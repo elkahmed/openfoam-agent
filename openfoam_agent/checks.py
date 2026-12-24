@@ -76,8 +76,8 @@ def read_probes(path, field: str = "U"):
     if not base.is_dir():
         return None, None
     starts = sorted((d for d in base.iterdir() if d.is_dir()), key=lambda d: float(d.name))
-    f = starts[-1] / field
-    if not f.exists():
+    f = starts[-1] / field if starts else None
+    if f is None or not f.exists():
         return None, None
     times, values = [], []
     for line in open(f):

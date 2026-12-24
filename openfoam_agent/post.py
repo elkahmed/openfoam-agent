@@ -268,7 +268,6 @@ def sample_profiles(name: str, x_positions=(0.02, 0.05, 0.1, 0.2), n: int = 200)
     """Ux / U_inlet along vertical lines x = const (pitzDaily)."""
     path = case_dir(name)
     data = read_fields(name, ("U",))
-    params = load_meta(path)
     C, U = data["C"], data["U"]
     uin = fd.parse_uniform(fd.get(fd.parse((path / "0/U").read_text()), "boundaryField/inlet/value"))
     uref = uin[0] if isinstance(uin, list) else float(np.max(U[:, 0]))
@@ -279,7 +278,6 @@ def sample_profiles(name: str, x_positions=(0.02, 0.05, 0.1, 0.2), n: int = 200)
     for xs in x_positions:
         v = interp(np.full_like(ys, xs), ys)
         profiles[float(xs)] = np.ma.filled(v, np.nan)
-    del params
     return {"y": ys, "profiles": profiles, "u_ref": uref}
 
 

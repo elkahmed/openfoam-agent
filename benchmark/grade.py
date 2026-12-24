@@ -743,7 +743,7 @@ def grade_run(run: Path, tmp: Path) -> dict:
                 if r and s.get("x_r_over_h") and s.get("cp") is not None:
                     err_x, err_cp = (abs(s["x_r_over_h"] / r["x_r_over_h"] - 1),
                                      abs(s["cp"] / r["cp"] - 1))
-                    # C_p depends on the relaxation factor of U (by 1.3 % from 0.9 to 0.5),
+                    # C_p depends on the relaxation factor of U (by 1.1 % from 0.9 to 0.5),
                     # x_r by less than 0.1 %: with another factor, x_r alone says whether the
                     # result is right, and the continued run whether it has settled
                     err = err_x if relaxation_differs(s, r) else max(err_x, err_cp)

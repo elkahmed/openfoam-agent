@@ -8,7 +8,7 @@ import time
 from . import config, docker, history
 from . import foamdict as fd
 from .case import case_dir, _time_dirs
-from .errors import FoamAgentError, FoamSyntaxError
+from .errors import FoamAgentError, FoamSyntaxError, FoamTimeoutError
 from .logs import fatal_errors, parse_checkmesh, parse_solver_log
 from .templates import TEMPLATES, load_meta
 
@@ -109,7 +109,14 @@ def run_solver(name: str, timeout_s: float = 3600,
         raise FoamAgentError(f"application {app!r} in controlDict is not a solver name")
     _clean_results(path)
     t0 = time.time()
-    proc = docker.run(f"{app} > log.{app} 2>&1; echo RC $?", case=name, timeout=timeout_s)
+    try:
+        proc = docker.run(f"{app} > log.{app} 2>&1; echo RC $?", case=name, timeout=timeout_s)
+    except FoamTimeoutError:      # the run took place: it counts as an attempt
+        history.record(name, "run_solver", solver=app, status="timeout",
+                       wall_time_s=round(time.time() - t0, 1))
+        raise FoamTimeoutError(
+            f"{app} was stopped after {timeout_s:.0f} s without reaching its end: use a coarser "
+            f"mesh, fewer iterations or a shorter end time, and run again") from None
     wall = round(time.time() - t0, 1)
     m = re.search(r"RC (\d+)", proc.stdout)
     rc = int(m.group(1)) if m else proc.returncode
