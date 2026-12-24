@@ -251,6 +251,12 @@ the midterm defense.
   saying that it is a percentage. In their answers some agents wrote it in m³/s, or multiplied it
   by 100 (0.04 % instead of 0.0004 %). No verdict was affected, and the grader does not read this
   value. The tool now gives the unit.
+- **A false alarm on damBreak.** blockMesh puts the faces that are not named in `blockMeshDict`
+  (the front and the back of the tank) in a patch called `defaultFaces`. Before the mesh was made,
+  `inspect_case` said that this patch did not exist, and reported three problems on a correct
+  case. 10 of the 14 damBreak runs of the final experiment with our tools saw this message. All 14
+  solved their task, so the agents ignored it, but a tool that gives false alarms is not trusted
+  for long.
 - **Small fixes.** Reading the velocity probes failed when the solver had stopped before writing
   any. The documentation of the grader said that the pressure rise changes by 1.3 % between the
   relaxation factors 0.9 and 0.5: it is 1.1 % (1.3 % is the difference with the reference run).

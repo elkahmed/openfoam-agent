@@ -55,6 +55,9 @@ def test_unknown_case_and_bad_parameter(runs):
 def test_dambreak_water_balance_includes_outflow(runs):
     oa.create_case("db", "damBreak", {"end_time": 0.6})
     assert oa.generate_mesh("db")["ok"]
+    # blockMesh put the front and the back, left out of blockMeshDict, in defaultFaces
+    info = oa.inspect_case("db")
+    assert "defaultFaces" in info["patches"] and info["problems_found"] == []
     assert oa.run_solver("db")["status"] == "completed"
     mb = oa.check_mass_balance("db")
     # water splashes out through the open top: the volume drops, but the balance closes
