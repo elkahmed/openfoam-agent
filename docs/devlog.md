@@ -261,7 +261,11 @@ the midterm defense.
   any. The documentation of the grader said that the pressure rise changes by 1.3 % between the
   relaxation factors 0.9 and 0.5: it is 1.1 % (1.3 % is the difference with the reference run).
   The README asked for Python 3.11, but the pinned version of numpy needs 3.12.
-- **Tests**: 3 more, 126 in all.
+- **A slow installation on Intel Macs.** The newest version of `cryptography`, a package needed by
+  `mcp`, is no longer published in compiled form for these computers, so `make setup` compiled it
+  for two minutes, and would have failed without a Rust compiler. It now takes the newest version
+  that is already compiled (58 s instead of 2 min 56 s).
+- **Tests**: 3 more, 126 in all. They also pass on a new clone of the repository.
 - **Repository.** The Skill is now in `skills/`, and `make setup` links it where Claude Code looks
   for it. The README went from 580 to 180 lines; the details are in `docs/`. The prototype of the
   midterm was removed.

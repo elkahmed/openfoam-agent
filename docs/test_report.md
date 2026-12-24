@@ -358,16 +358,17 @@ Every task, answer, grade and transcript of the 168 runs is kept in
 ## 7. Known limitations of the tests
 
 - The grader reads the final answer with patterns (convergence line, reported values,
-  root-cause keywords). They were checked on the oracle and the naive control only; unusual
-  wording could be misjudged, so the transcripts are kept for a manual check.
+  root-cause keywords), and can misjudge an unusual wording: it happened for L3-short (section
+  9). The transcripts and the answers are kept, so every grade can be checked by hand.
 - The CFD reference values of the grader come from our own converged runs, not from
   experiments.
-- One model (Claude Haiku 5.5) and three repetitions per task. The ablation uses the Skill as
-  written for the MCP tools: without them some of its steps cannot be followed.
+- Few repetitions: three per task and configuration for the two Claude models, one for Codex.
+- The ablation of the first experiment uses the Skill as written for the MCP tools: without them
+  some of its steps cannot be followed.
 - The convergence checks verify the numerics, not the physics: damBreak with gravity reversed
-  passes every check (section 5). The plausibility check added after the experiment flags this
-  case, but it compares only gravity, the inlet direction and the fluid properties with the
-  template (section 8).
+  passes every check (section 5). The plausibility check added after the first experiment flags
+  this case, but it only compares the case with its template: gravity, the inlet direction, the
+  fluid properties and the role of each boundary condition (section 8).
 - The grader's references depend on the set-up: two inlet set-ups are recognised for pitzDaily
   (section 6); a case set up in a third way is compared with the templates' set-up.
 - The Docker tests need the 1 GB OpenFOAM image and take about 50 s.
