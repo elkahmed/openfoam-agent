@@ -7,8 +7,9 @@ CONDITIONS ?= baseline mcp mcp_only skill_only
 
 .PHONY: setup image test test-fast server cases studies figures references oracle bench grade archive summary final codex grade-final summary-final clean
 
-setup:            ## create the virtual environment: pinned dependencies, then the package
+setup:            ## create the virtual environment, and link skills/ where Claude Code looks for it
 	python3 -m venv .venv && $(PY) -m pip install -q -r requirements.txt && $(PY) -m pip install -q --no-deps -e .
+	@mkdir -p .claude; [ -e .claude/skills ] || ln -s ../skills .claude/skills
 
 image:            ## download the OpenFOAM image
 	docker pull opencfd/openfoam-default:2406

@@ -86,7 +86,7 @@ def prepare(task: dict, condition: str, workdir: Path) -> Path:
     if condition in WITH_SKILL:
         skill = workdir / ".claude" / "skills" / "openfoam-cfd"
         skill.mkdir(parents=True)
-        shutil.copy(ROOT / ".claude" / "skills" / "openfoam-cfd" / "SKILL.md", skill / "SKILL.md")
+        shutil.copy(ROOT / "skills" / "openfoam-cfd" / "SKILL.md", skill / "SKILL.md")
     return workdir
 
 
