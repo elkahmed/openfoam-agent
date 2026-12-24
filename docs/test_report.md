@@ -8,7 +8,7 @@ benchmark itself (scripted oracle and naive control). The agent experiment comes
 
 | Item | Version |
 |---|---|
-| OS | macOS 15.8 (Darwin 24.6), Apple silicon |
+| OS | macOS 15.8 (Darwin 24.6), Intel Core i7-8850H |
 | Docker | 28.4.0 (Docker Desktop: 12 CPUs, about 8 GB of memory) |
 | OpenFOAM | v2406 (ESI), image `opencfd/openfoam-default:2406` |
 | Python | 3.13.1; mcp 2.4.0, numpy 2.5.5, matplotlib 3.11.2, pytest 9.2.0 (`requirements.txt`) |
@@ -16,30 +16,22 @@ benchmark itself (scripted oracle and naive control). The agent experiment comes
 
 ## 2. Automated tests
 
-`make test` (pytest): **122 tests** (2026-12-21). The 9 Docker tests are skipped
-automatically when Docker is not running (`make test-fast`: 113 tests, 3 s). The 22 tests added
-after the first experiment for the retry limit, the plausibility check and `cases/` (section 8)
-are in `test_physics.py`, `test_retry_limit.py`, `test_cases.py` and the last test of
-`test_integration.py`; the 22 added with the sphere, the check of the boundary-condition roles
-and the isolation of the workspace are in `test_sphere.py`, `test_physics.py`,
-`test_templates.py` and `test_benchmark.py`; the 26 added with the final experiment (the Codex
-runner, the corrections of the grader, the detection of solvers started in the shell) are in
-`test_benchmark.py`.
+`make test` (pytest): **126 tests**, all passed (2026-12-25). The 10 Docker tests are skipped
+when Docker is not running (`make test-fast`: 116 tests, 3 s).
 
 | File | Tests | What is verified |
 |---|---:|---|
 | `test_foamdict.py` | 10 | OpenFOAM dictionary parser and writer: nested dictionaries, regular-expression keys (quoted or not), a change touches only the value, missing entries are inserted, a boundary condition is replaced, entries are removed, syntax errors are reported with their line |
-| `test_logs.py` | 4 | log parser on a converged simpleFoam log, a crashed log, a fatal error, a checkMesh log |
+| `test_logs.py` | 5 | log parser on a converged simpleFoam log, a crashed log, a fatal error, a checkMesh log; the velocity probes, also when the solver stopped before writing any |
 | `test_templates.py` | 9 | the four templates; out-of-range or wrong-type values are rejected with a message; derived Reynolds number and inlet turbulence; for the sphere, the Reynolds number and the cell size at the wall |
 | `test_server.py` | 2 | MCP server through an in-process client: the 20 tools are listed with descriptions; tool errors reach the client with their message (not "Error executing tool") |
 | `test_studies_and_grader.py` | 9 | grid convergence index (recovers order 2 and the exact value on a manufactured sequence; refuses divergent sequences); the grader's reading of the final answer (convergence line, wording, reported values in h, m or mm) |
-| `test_benchmark.py` | 42 | benchmark harness: the agent's workspace holds neither the task nor its name (every level-3 task); the sphere tasks and the grader's recognition of a sphere case; the counts of refused runs and plausibility warnings from the run history and the transcript; the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`); since the final experiment: Codex's events read like Claude Code's
-transcripts, L3-short answers that state the short run in plain words (and not those that only give the fix), a `controlDict` written on one line continued from its latest time and written as text, the relaxation factor of U however it is written, the time folder of the last run, a sphere mesh written by a script, and the solvers started in the shell |
+| `test_benchmark.py` | 43 | benchmark harness: the agent's workspace holds neither the task nor its name (every level-3 task); the sphere tasks and the grader's recognition of a sphere case; the counts of refused runs and plausibility warnings from the run history and the transcript; the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`); since the final experiment: Codex's events read like Claude Code's transcripts, L3-short answers that state the short run in plain words (and not those that only give the fix), a `controlDict` written on one line continued from its latest time and written as text, the relaxation factor of U however it is written, the time folder of the last run, a sphere mesh written by a script, the solvers started in the shell, and the runs that ran every requested case (success counted by completion) |
 | `test_physics.py` | 29 | plausibility of the physical settings against the template: gravity (reversed, sideways, the Moon's magnitude, zero, small deviations accepted), inlet velocity (reversed, along the patch, zero), fluid properties (swapped densities, negative values, with or without dimensions); the role of the condition on each patch (a wall made slip, an outlet that imposes a velocity, an inlet that imposes nothing, a lid that stops); the four ready-to-run cases get no warning; the L3-dambreak fault is flagged; unreadable files and unknown templates do not fail |
-| `test_retry_limit.py` | 3 | runs counted since the case was created or its last converged verdict; the fourth run without a converged result is refused and recorded; a converged run resets the count; through the MCP client, `run_solver` has no argument to lift the limit and its description gives it |
+| `test_retry_limit.py` | 4 | runs counted since the case was created or its last converged verdict; the fourth run without a converged result is refused and recorded; a converged run resets the count; through the MCP client, `run_solver` has no argument to lift the limit and its description gives it; a run stopped by the time limit counts as an attempt |
 | `test_cases.py` | 2 | `cases/` matches what `create_case` writes today (Docker), and the pattern of the files that `./Allrun` writes |
 | `test_sphere.py` | 5 | the sphere case is written by code and its patch names are known before the mesh exists; a sphere made slip is flagged; the cached template is rebuilt when the code changes; end to end (Docker): snappyHexMesh, checkMesh, simpleFoam, verdict CONVERGED and Cd within 5 % of the standard curve |
-| `test_integration.py` (Docker) | 7 | end-to-end runs: cavity (mesh, solve, checks, figures); pitzDaily at 10 m/s (verdict CONVERGED, x_r / h within 2 % of 7.02, field figures, report); wrong patch name found before running; missing 0/epsilon found and restored; unknown case and out-of-range parameter; damBreak water balance with the water that leaves through the top; damBreak with reversed gravity (converged, with the gravity warning) |
+| `test_integration.py` (Docker) | 8 | end-to-end runs: cavity (mesh, solve, checks, figures); pitzDaily at 10 m/s (verdict CONVERGED, x_r / h within 2 % of 7.02, field figures, report); wrong patch name found before running; missing 0/epsilon found and restored; unknown case and out-of-range parameter; damBreak water balance with the water that leaves through the top; damBreak with reversed gravity (converged, with the gravity warning); a command that reaches its time limit no longer runs in its container |
 
 Slowest tests: pitzDaily end-to-end 19.9 s, damBreak 7.0 s, cavity 4.6 s, damBreak with
 reversed gravity 2.8 s.
@@ -116,9 +108,9 @@ numerics, not the physics; only the comparison with the reference volumes reject
 The oracle times were measured with other runs in parallel (L2-mesh: 970 s).
 
 Problems found in the grader during this validation, and fixed: the oracle's own answer was
-read as "not converged" because it quoted the cause ("the run was not converged") — the
+read as "not converged" because it quoted the cause ("the run was not converged"); the
 prompt now asks for a last line `Converged: yes|no`, which the grader reads first; the
-root-cause keyword "iteration" accepted the naive answer on L3-short — replaced by specific
+root-cause keyword "iteration" accepted the naive answer on L3-short, and was replaced by specific
 phrases ("too few", "not enough", "endTime", ...).
 
 ## 6. Agent experiment
@@ -351,6 +343,14 @@ Effect:
   iterations): they differ from the converged run of their own set-up by 0.68 % at 15 m/s and
   4.0 % at 5 m/s, beyond the 0.5 % threshold.
 
+### A flaw of this experiment
+
+Reading transcripts for the audit of the grader, we found that the agent's folder held
+`task.json`, with the injected fault and the expected answer. 28 of the 84 level-3 runs opened it,
+none of them with the MCP server and Skill together. In the final experiment (section 9) the
+folder holds only the starting case, its name is a hash, and the records are kept elsewhere. On
+the same 14 tasks, Haiku then gives the same scores (12 and 40 of 42).
+
 Every task, answer, grade and transcript of the 168 runs is kept in
 `results/experiment/runs_haiku.tar.gz` (`make archive`); the pilot's are in
 `runs_pilot_haiku.tar.gz`.
@@ -408,11 +408,13 @@ below the limit of 3. Tests: `test_retry_limit.py`.
 report the differences:
 - gravity: direction within 45°, magnitude within 5 %;
 - inlet velocity: not zero, and pointing into the domain (within 45° of the template's);
-- fluid properties: positive viscosities and densities, and the water denser than the air.
+- fluid properties: positive viscosities and densities, and the water denser than the air;
+- since the sphere was added, the role of the condition on each patch (a wall made slip, an
+  inlet that no longer imposes its velocity, a pressure no longer fixed anywhere).
 
 A difference is a warning: it turns CONVERGED into CONVERGED WITH WARNINGS. The checks were
 verified as follows:
-- **Clean templates:** none of the three cases as created gets a warning.
+- **Clean templates:** none of the cases as created gets a warning (the sphere included).
 - **The fault of task L3-dambreak** (gravity (0 9.81 0)): `inspect_case` reports it before any
   run. After a run to t = 0.2 s, every convergence check passes and the verdict is CONVERGED
   WITH WARNINGS, with the gravity warning (`test_integration.py`).
@@ -423,12 +425,12 @@ verified as follows:
 
   Small deviations (1 % on gravity, 17° to 18° on a direction) give no warning.
 
-Not covered: the geometry, the conditions on the other patches, and anything that stays within
-the thresholds.
+Not covered: the geometry, and a wrong value within the right kind of condition (an inlet at
+50 m/s instead of 5), or anything else that stays within the thresholds.
 
 ### Ready-to-run cases
 
-`cases/export.py` (`make cases`) writes the three cases with `create_case`, adds `Allrun` and
+`cases/export.py` (`make cases`) writes the cases with `create_case`, adds `Allrun` and
 `Allclean`, and `test_cases.py` checks that the folder matches the templates. Each case was run
 with `./Allrun` in the Docker image (18 s for the three):
 
@@ -437,6 +439,7 @@ with `./Allrun` in the Docker image (18 s for the three):
 | pitzDaily | 12 225 | Mesh OK | "SIMPLE solution converged in 283 iterations" |
 | cavity | 400 | Mesh OK | 100 time steps to t = 0.5 s |
 | damBreak | 2 268 | Mesh OK | 501 time steps to t = 1 s |
+| sphere (added later, with its template) | 58 787 (snappyHexMesh) | Mesh OK | converged in 142 iterations, Cd = 1.103 |
 
 `./Allclean` returns each case to its exact original state (`diff -r` finds no difference).
 After a run, the three folders hold 1 323 files, of which git sees only the 45 files of the
@@ -480,6 +483,13 @@ prices (Haiku 1.47, Sonnet 11.88); Codex ran on a ChatGPT subscription.
 | Claude Code, Sonnet 5.5 | 22 / 48 | 44 / 48 | 23 | 4 | 0.002 (10 better, 0 worse) |
 | Codex, GPT-6.2 | 15 / 16 | 14 / 16 | 0 | 1 | 1 (0 better, 1 worse) |
 
+Counted by completion, as earlier OpenFOAM agents count success (every requested case set up
+with the requested parameters and run to a result on disk), the agents alone pass 48 of 48
+(Haiku), 45 of 48 (Sonnet) and 16 of 16 (Codex) runs, and with the tools 48, 48 and 16
+([results/tables/final_models_execution.md](../results/tables/final_models_execution.md)). Of
+the 31 Haiku runs alone that ran every case without solving the task, 26 claimed a false
+convergence.
+
 Checked by hand:
 - **Haiku with the tools**, 2 failures: L1-sst (an exact result reported "Converged: no") and
   L3-short (the answer gives only the fix).
@@ -507,7 +517,7 @@ copy of the grades before the last regrading was kept to list the changes):
 | Fields written in binary not readable | the grader's copy converted to text | (same run) |
 | `controlDict` written on one line: the continued run restarted from 0 | edited with the dictionary parser | Sonnet L1-sphere, alone and with the tools |
 | L3-short: the short run stated in words the keyword list missed | "only 60", "would have stopped", ... added; the fix alone still does not count | Haiku with the tools (1), Sonnet with the tools (3) |
-| The converged C_p depends on the relaxation factor of U (−1.3 % at 0.5) | with another factor: x_r alone against the reference, and 500 more iterations to check that the run has settled | Codex alone L1-sst, L2-mesh, L2-models, L2-sweep, L3-missing, L3-patch; Sonnet alone L2-sweep; Sonnet with the tools L3-patch (2) |
+| The converged C_p depends on the relaxation factor of U (−1.3 % at 0.5 against the reference) | with another factor: x_r alone against the reference, and 500 more iterations to check that the run has settled | Codex alone L1-sst, L2-mesh, L2-models, L2-sweep, L3-missing, L3-patch; Sonnet alone L2-sweep; Sonnet with the tools L3-patch (2) |
 | A time folder left from an earlier run read instead of the last run's | the folder written last | Sonnet alone L3-sphere |
 
 19 runs changed: 12 of the agents alone, 7 with the tools. No run of the first experiment

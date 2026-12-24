@@ -2,9 +2,9 @@
 
 These four cases are the folders that the `create_case` tool gives the agent with the default
 parameters: the OpenFOAM v2406 tutorial (for the sphere, a case written by the template, since no
-tutorial has this geometry), plus the monitors and settings that the template adds (see [`openfoam_agent/templates.py`](../openfoam_agent/templates.py)). The agent starts
-from them and changes them through the tools (`list_templates` gives the parameters and their
-allowed ranges). The faults of the level-3 benchmark tasks are made in these cases
+tutorial has this geometry), plus the monitors and settings that the template adds (see
+[`openfoam_agent/templates.py`](../openfoam_agent/templates.py)). The agent starts from them and
+changes them through the tools (`list_templates` gives the parameters and their allowed ranges). The faults of the level-3 benchmark tasks are made in these cases
 ([`benchmark/tasks.json`](../benchmark/tasks.json), entry `setup`).
 
 | Case | Solver | Physics | Geometry | Mesh | Default run |
@@ -62,8 +62,8 @@ docker run --rm -v "$PWD/cases/pitzDaily:/case" opencfd/openfoam-default:2406 \
 With OpenFOAM v2406 installed locally: `cd cases/pitzDaily && ./Allrun`.
 
 `Allrun` runs the same steps as the `generate_mesh` and `run_solver` tools: blockMesh (and
-setFields for damBreak, snappyHexMesh for the sphere), checkMesh, then the solver, each with a log file. `Allclean` removes
-everything that `Allrun` writes; `.gitignore` lists those files too. The convergence checks are
+setFields for damBreak, snappyHexMesh for the sphere), checkMesh, then the solver, each with a
+log file. `Allclean` removes everything that `Allrun` writes; `.gitignore` lists those files too. The convergence checks are
 not part of `Allrun`: they are in the tools (`check_convergence`).
 
 ## Keep the folder up to date

@@ -9,9 +9,9 @@ commits and of the work sessions.
   Skill and benchmark.
 - OpenFOAM v2406 runs in Docker (`opencfd/openfoam-default:2406`), so every team member gets
   the same version on macOS, Windows or Linux.
-- First tool layer in Python (`prototype/foam_tools.py`): copy the pitzDaily tutorial, set the
-  inlet velocity, run blockMesh and simpleFoam, parse the residuals, compute the mass
-  imbalance and the reattachment length.
+- First tool layer in Python (`prototype/`, no longer in the final version but still in the git
+  history): copy the pitzDaily tutorial, set the inlet velocity, run blockMesh and simpleFoam,
+  parse the residuals, compute the mass imbalance and the reattachment length.
 - First results at 10 and 15 m/s (k-epsilon): "converged" after about 285 iterations, x_r / h
   6.93 and 7.14. The December studies showed that these runs had stopped too early (see
   below).
@@ -35,7 +35,7 @@ Tool layer (`openfoam_agent/`), written from the prototype:
   profiles, field figures, CSV and VTK export; Markdown report (`report.py`).
 - MCP server with 20 tools (`server.py`), MCP Python SDK 2.4.
 
-Skill (`.claude/skills/openfoam-cfd/SKILL.md`): workflow, failure playbook, three-attempt
+Skill (`openfoam-cfd`): workflow, failure playbook, three-attempt
 limit, physical sanity checks, reporting rules.
 
 CFD studies (`studies/`), validation data (`validation/ghia1982_re100.csv`), benchmark
@@ -215,7 +215,47 @@ We listed the weak points of the project after the first experiment and worked o
   three runs allowed). The plausibility warning appeared in 6 runs of Haiku and Codex, on the
   reversed gravity and the slip wall; Sonnet never called `inspect_case` on those tasks.
 
+## 2026-12-21: related work, and success counted by completion
+
+- **Related work checked at the source.** MetaOpenFOAM, OpenFOAMGPT (and 2.0), Foam-Agent (and
+  2.0) and CFD-copilot build their own OpenFOAM agent; several OpenFOAM MCP servers are public,
+  and Foam-Agent 2.0 exposes its functions to Claude Code through MCP. The midterm slides
+  quoted Foam-Agent at 88 % of 110 tasks: its journal version (CMAME 2026) gives 88.2 %
+  "execution success", and Foam-Agent 2.0 defines success as the cases "that ran successfully
+  through the agentic framework", i.e. completion. Added to the report.
+- **Success counted by completion.** `summarize.py` now also counts the runs in which every
+  requested case was set up with the requested parameters and ran to a result on disk
+  (`final_models_execution`). Alone, Haiku passes 48 of 48 runs that way (17 solved), Sonnet 45
+  of 48 (22 solved), Codex 16 of 16 (15 solved). A benchmark that counts completion would not
+  see the gap that the tools close.
+- **Demo video script** brought up to date with the final experiment and the sphere.
+
+## 2026-12-22: deliverables of the final defense
+
+- **Report** on the Word template of the course (introduction, objective, organizational
+  implementation, project content, technical solution, results and conclusions).
+- **Demo video**: first version, which replays three recorded runs of the final experiment.
+- **Slides** in the style of the midterm slides.
+- **Test report**: the processor was wrong (it is an Intel Core i7).
+
+## 2026-12-25: final review
+
+We went through the whole project again: the code, the documents, and what we had announced at
+the midterm defense.
+
+- **A run stopped by its time limit went on in the background.** The limit stopped the docker
+  command but not the container, so the solver kept using the processor and could write in the
+  case folder during the next run. The container now has a name and is killed, and the run counts
+  as one of the three attempts.
+- **Small fixes.** Reading the velocity probes failed when the solver had stopped before writing
+  any. The documentation of the grader said that the pressure rise changes by 1.3 % between the
+  relaxation factors 0.9 and 0.5: it is 1.1 % (1.3 % is the difference with the reference run).
+  The README asked for Python 3.11, but the pinned version of numpy needs 3.12.
+- **Tests**: 3 more, 126 in all.
+- **Repository.** The Skill is now in `skills/`, and `make setup` links it where Claude Code looks
+  for it. The README went from 580 to 180 lines; the details are in `docs/`. The prototype of the
+  midterm was removed.
+
 ## Still to do
 
 - Blind reading of the grader audit by a team member.
-- Demo video, the table of who did what, final review of the report and slides.
