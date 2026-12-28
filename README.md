@@ -125,7 +125,7 @@ Two rules are written in the code, so the agent cannot skip them inside the tool
 
 The studies also show why the check above matters: with the residual tolerance of the tutorial
 (1e-3), pitzDaily stops after 283 iterations while its pressure difference still changes by
-4.9 %. With 1e-4 it stops after 373 iterations and the change is 0.17 %. All the studies
+4.8 %. With 1e-4 it stops after 373 iterations and the change is 0.17 %. All the studies
 (tolerance, velocity, turbulence model, mesh, relaxation) are in
 [docs/cfd_studies.md](docs/cfd_studies.md).
 
@@ -155,8 +155,8 @@ docs/             detailed documentation
 `make studies` runs the 32 simulations of the CFD studies again (about an hour), and
 `make figures` redraws the figures and tables from the data in `results/studies` (the images of
 the flow fields also need the folders that `make studies` writes). Package versions are pinned
-in `requirements.txt`. The tags `experiments-haiku` and `experiments-final` mark the code used
-for the two experiments.
+in `requirements.txt`. In our git repository, the tags `experiments-haiku` and `experiments-final`
+mark the code used for the two experiments.
 
 ## Limits
 

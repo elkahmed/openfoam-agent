@@ -18,7 +18,7 @@ iterations; 1e-5 is never reached (residual plateau) and changes the results by 
 
 | U (m/s) | tolerance | iterations | change of p_in - p_out, last 10 % | x_r / h | verdict |
 |---|---|---:|---:|---:|---|
-| 10 | 1e-3 | 283 | 4.9 % | 6.94 | NOT CONVERGED |
+| 10 | 1e-3 | 283 | 4.8 % | 6.94 | NOT CONVERGED |
 | 10 | 1e-4 | 373 | 0.17 % | 7.02 | CONVERGED |
 | 10 | 1e-5 | 5000 | 0.007 % | 7.02 | CONVERGED WITH WARNINGS |
 | 15 | 1e-3 | 289 | 7.0 % | 7.02 | NOT CONVERGED |

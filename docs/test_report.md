@@ -45,7 +45,7 @@ what the run actually shows, by running longer or with tighter settings:
 
 | Runs | Verdict | Is it right? |
 |---|---|---|
-| pitzDaily 10 and 15 m/s, tolerance 1e-3 (tutorial) | NOT CONVERGED: key quantity still changing (4.9 % and 7.0 % over the last 10 % of the iterations), although simpleFoam reports "converged" | yes: the converged values differ by up to 1.3 % (x_r / h 6.94 instead of 7.02 at 10 m/s; C_p 0.1165 instead of 0.1180 at 15 m/s) |
+| pitzDaily 10 and 15 m/s, tolerance 1e-3 (tutorial) | NOT CONVERGED: key quantity still changing (4.8 % and 7.0 % over the last 10 % of the iterations), although simpleFoam reports "converged" | yes: the converged values differ by up to 1.3 % (x_r / h 6.94 instead of 7.02 at 10 m/s; C_p 0.1165 instead of 0.1180 at 15 m/s) |
 | pitzDaily 5 m/s, relaxation 0.9 | NOT CONVERGED: the pressure difference oscillates by about 5 % until iteration 5000 | yes: the SIMPLE iterations never settle |
 | pitzDaily 5 m/s, relaxation 0.5 | NOT CONVERGED: residuals below the tolerance at iteration 2014, but the pressure difference still drifts by 5.9 % | yes: the residual check alone would have accepted it |
 | 1e-5 tolerance, SST, RNG, 7.5 m/s, 5 m/s with relaxation 0.7, meshes x0.5, x1.41, x2 | CONVERGED WITH WARNINGS: residuals on a plateau above the tolerance (Uy, p, omega), at least 2 orders of magnitude below their start | yes: the key quantity changes by less than 0.3 % over the last 10 % of the iterations (limit 1 %); where a tighter run exists (1e-5 vs 1e-4), the results differ by less than 0.3 % |
