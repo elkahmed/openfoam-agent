@@ -270,6 +270,15 @@ the midterm defense.
   for it. The README went from 580 to 180 lines; the details are in `docs/`. The prototype of the
   midterm was removed.
 
+## 2026-12-29: demo video
+
+- **Demo video**: filmed in one take with Claude Code and Haiku 5.5, on the three levels of the
+  brief. The agent runs pitzDaily at 15 m/s, compares it with 10 and 20 m/s, then repairs the case
+  with the wrong patch name. In the repair, the first run stopped after 283 iterations and
+  `check_convergence` refused it, because the pressure was still changing by 4.8 %. The agent used
+  a stricter tolerance, and the second run converged after 373 iterations. The recording is shown
+  at its real speed, with short texts. It replaces the first version of 22 December.
+
 ## Still to do
 
 - Blind reading of the grader audit by a team member.

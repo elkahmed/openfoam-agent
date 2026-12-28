@@ -174,7 +174,7 @@ for the two experiments.
 
 | Member | Role | Main contributions |
 |---|---|---|
-| Ahmed EL KHOULY | MCP server and environment | OpenFOAM in Docker, the tools and the MCP server, repository |
+| Ahmed EL KHOULY | MCP server and environment | OpenFOAM in Docker, the tools and the MCP server, repository, demo video |
 | Alexandre Fakhfakh | Agent and Skill | Skill, agent configuration and runners, limit on retries |
 | Johan Coulon | OpenFOAM and CFD | case templates, CFD studies, validation, convergence criteria |
-| Yanis Rabia | Evaluation and report | benchmark, grader, statistics, figures, demo video, report |
+| Yanis Rabia | Evaluation and report | benchmark, grader, statistics, figures, report |
