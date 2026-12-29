@@ -89,9 +89,11 @@ def write_table(stem: str, header: list[str], rows: list[list], caption: str,
         return bool(vals) and all(isinstance(v, (int, float)) and not isinstance(v, bool)
                                   for v in vals)
     right = [i > 0 and numeric(i) for i in range(len(header))]
-    md = [f"**{caption}**", "", "| " + " | ".join(header) + " |",
+    def cell(s: str) -> str:   # in Markdown, a bare | cuts the cell and <name> is hidden
+        return s.replace("|", r"\|").replace("<", r"\<")
+    md = [f"**{caption}**", "", "| " + " | ".join(map(cell, header)) + " |",
           "|" + "|".join("---:" if r else "---" for r in right) + "|"]
-    md += ["| " + " | ".join(r) + " |" for r in txt]
+    md += ["| " + " | ".join(map(cell, r)) + " |" for r in txt]
     if notes:
         md += ["", notes]
     (TAB / f"{stem}.md").write_text("\n".join(md) + "\n")

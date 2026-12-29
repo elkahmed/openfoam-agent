@@ -34,7 +34,9 @@ use 1e-4 for pitzDaily, and the Skill tells the agent why.
 Velocity sweep (k-epsilon, 12 225 cells): the reattachment length grows slowly with the
 Reynolds number, from 6.88 h at Re_h = 12 700 to 7.10 h at Re_h = 50 800, and the
 pressure-rise coefficient C_p = (p_out - p_in) / (U^2 / 2) from 0.075 to 0.123. Mass
-imbalance stays below 0.001 %.
+imbalance stays below 0.001 %. At 5 m/s (Re_h = 12 700) the run does not settle with the
+relaxation factor of the tutorial. With a smaller factor it does (see below), and it gives almost
+the same values: 6.87 h and 0.075.
 
 ![Velocity sweep](../results/figures/velocity_sweep.png)
 

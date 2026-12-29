@@ -39,7 +39,7 @@ Skill (`openfoam-cfd`): workflow, failure playbook, three-attempt
 limit, physical sanity checks, reporting rules.
 
 CFD studies (`studies/`), validation data (`validation/ghia1982_re100.csv`), benchmark
-(`benchmark/`: 12 tasks, runner, grader, oracle), 29 tests, figures and tables for the report.
+(`benchmark/`: 12 tasks, runner, grader, oracle), 39 tests, figures and tables for the report.
 
 ### Problems found and fixed
 

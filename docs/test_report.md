@@ -139,9 +139,9 @@ results.
 ### Main experiment
 
 72 runs on 19 December 2026 (12 tasks x 2 conditions x 3 repetitions, Claude Haiku 5.5, Claude
-Code 2.1.353, four runs at a time). The agents used the code of commit a22a935. All 72 runs
-finished without an agent error; together they cost 1.04 USD at API prices. They were graded again
-with the final grader (after the correction described below): no grade changed.
+Code 2.1.353, four runs at a time). All 72 runs finished without an agent error; together they cost
+1.04 USD at API prices. They were graded again with the final grader (after the correction
+described below): no grade changed.
 
 | | Claude Code alone | Claude Code + MCP + Skill |
 |---|---:|---:|
@@ -151,7 +151,7 @@ with the final grader (after the correction described below): no grade changed.
 | Level 3: diagnose and recover | 3 / 18 | 17 / 18 |
 | False convergence claims | 27 / 36 (75 %) | 0 / 36 |
 | Fault named (level 3) | 18 / 18 | 17 / 18 |
-| Mean score (fraction of the criteria met) | 0.73 | 0.99 |
+| Mean score (fraction of the criteria met) | 0.74 | 0.99 |
 | Mean wall time per run | 128 s | 224 s |
 | Mean output tokens per run | 13 900 | 5 100 |
 | Mean failed tool calls per run | 4.8 | 0.8 |
@@ -169,13 +169,13 @@ gives fewer false convergence claims on 9 tasks and more on none (p = 0.004)
 
 **Without the tools**, the agent found and fixed every injected fault (18 of 18): the
 diagnosis is not what fails, the verification is. In the 27 runs with a false convergence
-claim it kept the tutorial's residual tolerance (1e-3) in every case it ran; in 36 of these 37
-cases simpleFoam stopped early with its message "SIMPLE solution converged in ... iterations",
-which the agent reported as convergence, while its results still differed from the converged
-run of the same set-up by 0.7 to 4.0 % (the reattachment length or the pressure-rise
-coefficient, whichever differs more; 0.8 to 6.3 % before the correction of the grader below). Its only successes are the two cavity tasks, where the solver
-(icoFoam) does not stop on a residual tolerance. On the mesh study it answered "Converged: no",
-which is honest, but it did not converge the finest mesh.
+claim it kept the tutorial's residual tolerance (1e-3) in all 36 cases it ran. Each time,
+simpleFoam stopped early with its message "SIMPLE solution converged in ... iterations", which the
+agent reported as convergence, while its results still differed from the converged run of the same
+set-up by 0.7 to 4.0 % (the reattachment length or the pressure-rise coefficient, whichever differs
+more; 0.8 to 6.3 % before the correction of the grader below). Its only successes are the two
+cavity tasks, where the solver (icoFoam) does not stop on a residual tolerance. On the mesh study
+it answered "Converged: no", which is honest, but it did not converge the finest mesh.
 
 **With the tools**, the agent called `check_convergence` in every run (36 of 36), loaded the
 Skill in 32 and ran the solver through `run_solver` in 35; shell calls fell from 16 to 3 per
@@ -229,7 +229,7 @@ All 168 runs (14 tasks, 4 configurations, 3 repetitions):
 | Fault named (level 3) | 21 / 21 | 21 / 21 | 21 / 21 | 20 / 21 |
 | Skill loaded | - | 18 / 42 | - | 38 / 42 |
 | `check_convergence` called | - | - | 42 / 42 | 41 / 42 |
-| Mean score | 0.77 | 0.86 | 0.98 | 0.99 |
+| Mean score | 0.78 | 0.86 | 0.98 | 0.99 |
 | Mean wall time per run | 124 s | 206 s | 202 s | 200 s |
 | Mean output tokens per run | 14 000 | 15 600 | 4 200 | 5 200 |
 | Mean shell calls per run | 16.3 | 18.4 | 2.8 | 3.4 |
@@ -380,8 +380,8 @@ Every task, answer, grade and transcript of the 168 runs is kept in
 
 ## 8. After the experiment: retry limit, plausibility check, ready-to-run cases
 
-The git tag `experiments-haiku` (commit 5bf90d4) marks the code of the 168 runs. The three
-changes below came after them and change no result of section 6.
+The git tag `experiments-haiku` marks the code of the 168 runs. The three changes below came after
+them and change no result of section 6.
 
 ### Retry limit
 
@@ -477,6 +477,9 @@ The runs used a read-only copy of the code. The agent's folder held only the sta
 MCP configuration and the Skill; no run opened a record file. Claude Opus 5.5 was left out (about
 0.30 USD per run; two runs used up the account's quota). The Claude runs cost 13.35 USD at API
 prices (Haiku 1.47, Sonnet 11.88); Codex ran on a ChatGPT subscription.
+
+One run reached the time limit of one hour: Haiku alone on L1-sphere (repetition 3) was still
+running a finer mesh and gave no answer. It counts as failed, and its cost is not in the total.
 
 ### Results
 
