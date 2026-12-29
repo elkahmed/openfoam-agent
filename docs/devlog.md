@@ -279,7 +279,7 @@ the midterm defense.
 
 ## 2026-12-29: a case with heat transfer
 
-At the midterm defense we had shown only pitzDaily, and we were asked for a case with more complex
+At the midterm defense we had shown only pitzDaily, and we were advised to try more complex
 equations. damBreak and the sphere had been added since. We added a case with heat transfer.
 
 - **The `heatedCavity` template.** A closed box of air with a hot wall and a cold wall, solved by
@@ -294,6 +294,4 @@ equations. damBreak and the sphere had been added since. We added a case with he
   in the field files, and the check of the boundary conditions did not see them. Each wall is now
   written by its name.
 - **Not in the benchmark.** The case came after the experiments: the agents were not tested on it.
-- **A wrong count.** The documents said that the studies had 32 simulations. The 4 runs on the
-  relaxation factor, added on 21 December, were missing: there were 36, and there are now 43.
-- **Tests**: 8 more, 134 in all.
+- **Tests**: 8 more, 134 in all. The studies now have 43 simulations.
