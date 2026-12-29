@@ -16,8 +16,8 @@ benchmark itself (scripted oracle and naive control). The agent experiment comes
 
 ## 2. Automated tests
 
-`make test` (pytest): **126 tests**, all passed (2026-12-25). The 10 Docker tests are skipped
-when Docker is not running (`make test-fast`: 116 tests, 3 s).
+`make test` (pytest): **126 tests**, all passed. The 10 Docker tests are skipped when Docker is
+not running (`make test-fast`: 116 tests, 3 s).
 
 | File | Tests | What is verified |
 |---|---:|---|

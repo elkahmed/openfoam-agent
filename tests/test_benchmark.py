@@ -1,13 +1,15 @@
 """Benchmark harness: the four agent configurations, the statistics, the number parsing and
 the detection of the pitzDaily inlet set-up by the grader."""
 import json
+import shutil
 
 import pytest
 
 from benchmark.grade import inlet_turbulence, sci_numbers
 from benchmark.summarize import compare, fisher_exact, sign_test
 from benchmark.run import record_for, workspace_for
-from benchmark.workspace import TASKS, get_task, prepare, write_record
+from benchmark.workspace import ROOT, TASKS, get_task, prepare, write_record
+from openfoam_agent import case as case_mod
 
 
 @pytest.mark.parametrize("condition, server, skill", [
@@ -22,9 +24,12 @@ def test_configurations_differ_only_by_the_server_and_the_skill(tmp_path, condit
         sorted(["mcp.json", "runs"] + ([".claude"] if skill else []))
 
 
-def test_the_agent_cannot_read_the_task_definition(tmp_path):
+def test_the_agent_cannot_read_the_task_definition(tmp_path, monkeypatch):
     """The task's fault and expected answer stay in the record folder, apart from the agent's
     workspace, whose path does not name the task either."""
+    # the ready-to-run cases take the place of the tutorials, which are in the Docker image
+    shutil.copytree(ROOT / "cases", tmp_path / "cache")
+    monkeypatch.setattr(case_mod, "_CACHE", tmp_path / "cache")
     root = tmp_path / "bench"
     for task in [t for t in TASKS if t["level"] == 3]:
         ws = workspace_for(root, "haiku", "baseline", task["id"], 1)
