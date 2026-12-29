@@ -7,8 +7,9 @@ CONDITIONS ?= baseline mcp mcp_only skill_only
 
 .PHONY: setup image test test-fast server cases studies figures references oracle bench grade archive summary final codex grade-final summary-final clean
 
-setup:            ## create the virtual environment: pinned dependencies, then the package
-	python3 -m venv .venv && $(PY) -m pip install -q -r requirements.txt && $(PY) -m pip install -q --no-deps -e .
+setup:            ## create the virtual environment, and link skills/ where Claude Code looks for it
+	python3 -m venv .venv && $(PY) -m pip install -q --prefer-binary -r requirements.txt && $(PY) -m pip install -q --no-deps -e .
+	@mkdir -p .claude; [ -e .claude/skills ] || ln -s ../skills .claude/skills
 
 image:            ## download the OpenFOAM image
 	docker pull opencfd/openfoam-default:2406
@@ -25,7 +26,7 @@ server:           ## run the MCP server on stdio (normally started by the agent)
 cases:            ## rewrite the ready-to-run cases in cases/ from the templates
 	$(PY) cases/export.py
 
-studies:          ## run every CFD study (32 cases, about an hour with 6 in parallel)
+studies:          ## run every CFD study (43 cases, about an hour with 6 in parallel)
 	$(PY) -m studies.run_studies -j 6
 
 figures:          ## redraw every figure and table from results/studies

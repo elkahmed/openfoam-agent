@@ -7,7 +7,7 @@ name = "openfoam-agent"
 version = "1.0.0"
 description = "MCP server and tools that let an LLM agent set up, run, check and report OpenFOAM simulations"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = ["mcp>=2.4,<3", "numpy>=1.26", "matplotlib>=3.8"]
 
 [project.optional-dependencies]

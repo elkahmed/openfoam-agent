@@ -89,9 +89,11 @@ def write_table(stem: str, header: list[str], rows: list[list], caption: str,
         return bool(vals) and all(isinstance(v, (int, float)) and not isinstance(v, bool)
                                   for v in vals)
     right = [i > 0 and numeric(i) for i in range(len(header))]
-    md = [f"**{caption}**", "", "| " + " | ".join(header) + " |",
+    def cell(s: str) -> str:   # in Markdown, a bare | cuts the cell and <name> is hidden
+        return s.replace("|", r"\|").replace("<", r"\<")
+    md = [f"**{caption}**", "", "| " + " | ".join(map(cell, header)) + " |",
           "|" + "|".join("---:" if r else "---" for r in right) + "|"]
-    md += ["| " + " | ".join(r) + " |" for r in txt]
+    md += ["| " + " | ".join(map(cell, r)) + " |" for r in txt]
     if notes:
         md += ["", notes]
     (TAB / f"{stem}.md").write_text("\n".join(md) + "\n")
@@ -781,6 +783,111 @@ def sphere() -> None:
         pl.save(fig, FIG / "sphere_velocity_field")
 
 
+# --- heated cavity ------------------------------------------------------------------------
+
+def draw_heated_field(ax, d: dict[str, np.ndarray], dt: float, lines: int = 5):
+    """Temperature (blue: cold wall, red: hot wall) and stream lines of the heated cavity; the
+    stream function is the horizontal velocity summed from the floor up."""
+    n = int(round(np.sqrt(len(d["x"]))))
+    x, y, t, ux, uy = (d[k].reshape(n, n) for k in ("x", "y", "T", "Ux", "Uy"))
+    h, size = x[0, 1] - x[0, 0], n * (x[0, 1] - x[0, 0])
+    # the walls close the picture: cell centres stop half a cell before them
+    xs = np.concatenate([[0], x[0], [size]]) / size
+    walls = np.pad(t, 1, mode="edge")
+    walls[:, 0], walls[:, -1] = dt / 2, -dt / 2
+    m = ax.contourf(xs, xs, walls / dt, levels=np.linspace(-0.5, 0.5, 21), cmap=pl.DIVERGING)
+    psi = np.abs(np.cumsum(ux, axis=0) * h - ux * h / 2)
+    c = ax.contour(xs, xs, np.pad(psi, 1), levels=psi.max() * (np.arange(lines) + 0.5) / lines,
+                   colors=pl.INK, linewidths=0.8)
+    line = max(c.allsegs[lines // 2], key=len)      # arrows on the line in the middle
+    for side in ((0, 0.5), (0.5, 1), (1, 0.5), (0.5, 0)):
+        k = int(np.argmin(np.hypot(*(line - side).T)))
+        i, j = (np.clip((line[k] * n).astype(int), 0, n - 1))
+        v = np.array([ux[j, i], uy[j, i]])
+        v = 0.03 * v / np.hypot(*v)
+        ax.annotate("", xy=line[k] + v, xytext=line[k] - v, arrowprops={
+            "arrowstyle": "-|>", "color": pl.INK, "lw": 0.8, "mutation_scale": 9,
+            "shrinkA": 0, "shrinkB": 0})
+    ax.grid(False)
+    ax.set_aspect("equal")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    for s in ax.spines.values():
+        s.set_visible(True)
+    return m
+
+
+def heated_cavity() -> None:
+    mesh = sorted(load("heated_mesh"), key=lambda r: r["parameters"]["mesh_cells"])
+    sweep = sorted(load("heated_ra"), key=lambda r: r["parameters"]["temperature_difference"])
+    if not mesh or not sweep:
+        return
+    fine3 = mesh[::-1][:3]
+    g = gci([r["nusselt_number"] for r in fine3], [r["cells"] for r in fine3])
+    notes = ("Published value (de Vahl Davis 1983): 4.519. The Nusselt number is the heat that "
+             "crosses the box divided by the heat that would cross still air.")
+    if "order" in g:
+        notes += (f" {g['convergence'].capitalize()} convergence on the three finest meshes, "
+                  f"observed order {g['order']:.1f}, extrapolated {g['extrapolated']:#.4g}, "
+                  f"GCI_fine {100 * g['gci_fine']:.2f} %.")
+    write_table("heated_mesh",
+                ["mesh", "cells", "Nusselt number", "difference (%)", "iterations", "verdict",
+                 "solver time (s)"],
+                [["{0} x {0}".format(r["parameters"]["mesh_cells"]), r["cells"],
+                  r["nusselt_number"], 100 * r["nusselt_error"], r["iterations"],
+                  r["verdict"].split(":")[0], r["execution_time_s"]] for r in mesh],
+                "Mesh study, heated cavity at Ra = 1e5 (buoyantBoussinesqSimpleFoam)", notes,
+                digits={2: 4, 3: 2})
+    (STUDIES / "heated_gci.json").write_text(json.dumps(g, indent=1))
+    write_table("heated_ra",
+                ["Ra", "temperature difference (K)", "Nusselt number", "published",
+                 "difference (%)", "largest vertical velocity", "published velocity",
+                 "velocity difference (%)",
+                 "iterations", "verdict"],
+                [[f"{r['rayleigh_number']:.0e}".replace("e+0", "e"),
+                  r["parameters"]["temperature_difference"], r["nusselt_number"],
+                  r["nusselt_reference"], 100 * r["nusselt_error"], r["v_max"],
+                  r["v_max_reference"], 100 * r["v_max_error"], r["iterations"],
+                  r["verdict"].split(":")[0]] for r in sweep],
+                "Heated cavity against de Vahl Davis (1983), 160 x 160 cells",
+                "Average Nusselt number of the hot wall; largest vertical velocity on the line at "
+                "mid-height, multiplied by L / a (a: thermal diffusivity). Air, Prandtl number 0.71.",
+                digits={2: 4, 3: 4, 4: 2, 5: 4, 6: 4, 7: 2})
+    # the empty columns keep the names of the walls apart
+    fig, axes = plt.subplots(1, 5, figsize=(7.6, 2.75), width_ratios=[1, 0.06, 1, 0.12, 1.2])
+    axes[1].set_visible(False)
+    axes[3].set_visible(False)
+    axes = axes[[0, 2, 4]]
+    for ax, r in ((axes[0], sweep[0]), (axes[1], sweep[-1])):
+        dt = r["parameters"]["temperature_difference"]
+        m = draw_heated_field(ax, read_csv(DATA / f"{r['case']}_fields.csv"), dt)
+        ax.set_title(f"{dt:g} K (Ra = {10 ** round(math.log10(r['rayleigh_number'])):,})"
+                     .replace(",", " "), loc="left", fontsize=9)
+        ax.set_ylabel("hot wall", fontsize=8.5)
+        ax.yaxis.set_label_coords(-0.04, 0.5)
+        ax.text(1.04, 0.5, "cold wall", rotation=270, va="center", ha="left", fontsize=8.5,
+                color=pl.INK2, transform=ax.transAxes)
+    cb = fig.colorbar(m, ax=list(axes[:2]), orientation="horizontal", fraction=0.05, pad=0.06,
+                      ticks=[-0.5, 0, 0.5])
+    cb.ax.set_xticklabels(["cold", "temperature", "hot"])
+    cb.outline.set_visible(False)
+    ax = axes[2]
+    ra = np.array([r["rayleigh_number"] for r in sweep])
+    ax.plot(ra, [r["nusselt_number"] for r in sweep], color=pl.SERIES[0], marker="o",
+            label="our simulations")
+    ax.plot(ra, [r["nusselt_reference"] for r in sweep], marker="o", ls="none", ms=10, mfc="none",
+            mec=pl.INK, mew=1.0, label="published values")
+    ax.set_xscale("log")
+    ax.xaxis.set_minor_locator(plt.NullLocator())
+    ax.set_ylim(0, 10)
+    ax.set_xlabel("Rayleigh number")
+    ax.set_title("Nusselt number", loc="left", fontsize=9)
+    ax.legend(loc="upper left", fontsize=8)
+    pl.save(fig, FIG / "heated_cavity")
+
+
 # --- tools -----------------------------------------------------------------------------
 
 def tool_table() -> None:
@@ -807,7 +914,7 @@ def main() -> None:
     FIG.mkdir(parents=True, exist_ok=True)
     for step in (tolerance_study, velocity_sweep, mesh_study, relaxation_study, relaxation_u10,
                  turbulence_models,
-                 pitz_fields_and_residuals, cavity, dambreak, sphere, tool_table):
+                 pitz_fields_and_residuals, cavity, dambreak, sphere, heated_cavity, tool_table):
         try:
             step()
             print("ok   ", step.__name__)

@@ -21,6 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = json.loads((ROOT / "benchmark" / "tasks.json").read_text())
+#: written after the two experiments: not in the benchmark, run only when named (--tasks X-heated)
+EXTRA_TASKS = json.loads((ROOT / "benchmark" / "extra_tasks.json").read_text())
 PYTHON = str(ROOT / ".venv" / "bin" / "python")
 CONDITIONS = ("baseline", "mcp", "mcp_only", "skill_only")
 WITH_MCP = ("mcp", "mcp_only")
@@ -28,10 +30,10 @@ WITH_SKILL = ("mcp", "skill_only")
 
 
 def get_task(task_id: str) -> dict:
-    for t in TASKS:
+    for t in TASKS + EXTRA_TASKS:
         if t["id"] == task_id:
             return t
-    raise KeyError(f"unknown task {task_id}; tasks: {[t['id'] for t in TASKS]}")
+    raise KeyError(f"unknown task {task_id}; tasks: {[t['id'] for t in TASKS + EXTRA_TASKS]}")
 
 
 def workspace_name(model: str, condition: str, task_id: str, rep: int) -> str:
@@ -86,7 +88,7 @@ def prepare(task: dict, condition: str, workdir: Path) -> Path:
     if condition in WITH_SKILL:
         skill = workdir / ".claude" / "skills" / "openfoam-cfd"
         skill.mkdir(parents=True)
-        shutil.copy(ROOT / ".claude" / "skills" / "openfoam-cfd" / "SKILL.md", skill / "SKILL.md")
+        shutil.copy(ROOT / "skills" / "openfoam-cfd" / "SKILL.md", skill / "SKILL.md")
     return workdir
 
 

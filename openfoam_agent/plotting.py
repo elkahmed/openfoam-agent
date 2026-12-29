@@ -24,7 +24,7 @@ SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a
 #: a fixed colour per OpenFOAM field, the same in every figure
 FIELD_COLORS = {"Ux": SERIES[0], "Uy": SERIES[1], "p": SERIES[2], "k": SERIES[3],
                 "epsilon": SERIES[4], "omega": SERIES[5], "Uz": SERIES[6], "nuTilda": SERIES[7],
-                "alpha.water": SERIES[6], "p_rgh": SERIES[2]}
+                "alpha.water": SERIES[6], "p_rgh": SERIES[2], "T": SERIES[6]}
 BLUE = {100: "#cce3fd", 150: "#b6d5f8", 200: "#9dc8f7", 250: "#84b9f3", 300: "#6aabf1",
         350: "#519ced", 400: "#338ced", 450: "#257de0", 500: "#2370cd", 550: "#1b64be",
         600: "#1757ac", 650: "#0f4a96", 700: "#0e3d7e"}

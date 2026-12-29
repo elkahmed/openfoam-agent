@@ -1,4 +1,7 @@
-"""Log parsers, on real OpenFOAM logs stored in tests/data (no Docker needed)."""
+"""Log and monitor readers, on real OpenFOAM logs stored in tests/data (no Docker needed)."""
+import numpy as np
+
+from openfoam_agent.checks import read_probes
 from openfoam_agent.logs import parse_checkmesh, parse_solver_log
 
 
@@ -56,3 +59,14 @@ def test_checkmesh(data_dir):
     assert 0 < m["max_non_orthogonality"] < 10
     assert m["max_skewness"] < 1
     assert m["n_failed_checks"] == 0
+
+
+def test_probes(tmp_path):
+    base = tmp_path / "postProcessing" / "probes"
+    base.mkdir(parents=True)
+    assert read_probes(tmp_path) == (None, None)       # the solver stopped before writing any
+    (base / "0").mkdir()
+    (base / "0" / "U").write_text("# Probe 0 (0.05 0.05 0.005)\n0.1  (0.1 0 0)\n0.2  (0.2 0.1 0)\n")
+    t, values = read_probes(tmp_path)
+    np.testing.assert_allclose(t, [0.1, 0.2])
+    np.testing.assert_allclose(values[:, 0, :], [[0.1, 0, 0], [0.2, 0.1, 0]])

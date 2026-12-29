@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+import openfoam_agent as oa
 from openfoam_agent import foamdict as fd
 from openfoam_agent import physics
 
@@ -98,18 +99,20 @@ def test_unknown_template_and_unreadable_files_do_not_fail(tmp_path):
     assert physics.plausibility(case) == {"warnings": [], "checked": []}
 
 
-@pytest.mark.parametrize("name", ["pitzDaily", "cavity", "damBreak"])
-def test_the_ready_to_run_cases_get_no_warning(tmp_path, name):
-    """cases/ holds the three cases as the tools create them: no setting differs."""
+@pytest.mark.parametrize("name", ["pitzDaily", "cavity", "damBreak", "sphere", "heatedCavity"])
+def test_the_ready_to_run_cases_get_no_warning(runs, name):
+    """cases/ holds the cases as the tools create them: no setting differs, and no problem is
+    reported before the mesh exists (blockMesh makes the patch defaultFaces of damBreak)."""
     import shutil
     from pathlib import Path
-    case = tmp_path / name
+    case = runs / name
     shutil.copytree(Path(__file__).parents[1] / "cases" / name, case)
     if (case / "0.orig").is_dir() and not (case / "0").exists():
         shutil.copytree(case / "0.orig", case / "0")
     (case / "case.json").write_text(json.dumps({"template": name}))
     out = physics.plausibility(case)
     assert out["warnings"] == [] and "boundary condition roles" in out["checked"]
+    assert oa.inspect_case(name)["problems_found"] == []
 
 
 PITZ_U = """boundaryField {{

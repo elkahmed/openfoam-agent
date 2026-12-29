@@ -23,10 +23,8 @@ the transcript did not settle a point, the reader reran the step: for instance, 
 added `convertToMeters 0.1` next to the tutorial's `scale 0.1`, and running blockMesh on the
 same dictionary showed that OpenFOAM v2406 reads `scale` first, so the domain stays 0.1 m.
 
-Who read: this first reading was done with an AI assistant (Claude) and was not blind: the
-grader's criteria were printed under each run. **[To complete before the defense: a team member
-reads at least 10 of the 28 runs blind, with the sheets of `python -m benchmark.audit sheets`,
-which put the grader's verdict last, and the results of that reading are added here.]**
+Who read: the reading was done with an AI assistant (Claude). It was not blind, because the
+grader's criteria were printed under each run.
 
 ## Result
 
@@ -61,7 +59,7 @@ What the reading confirms:
   runs ended with warnings).
 - In the 14 level-3 runs, the keyword check for the root cause agreed with the reading every
   time. The one known miss of this check (L3-short with the full system, described in the
-  analysis of the report) is not in the sample.
+  [test report](test_report.md), section 6) is not in the sample.
 
 ## Limits
 

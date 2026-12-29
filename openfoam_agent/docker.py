@@ -6,13 +6,15 @@ changes to $HOME, so `docker run -w` has no effect: we `cd` explicitly.
 """
 from __future__ import annotations
 
+import contextlib
 import shlex
 import shutil
 import subprocess
+import uuid
 from pathlib import Path
 
 from . import config
-from .errors import FoamAgentError
+from .errors import FoamAgentError, FoamTimeoutError
 
 CONTAINER_RUNS = "/runs"
 
@@ -24,23 +26,32 @@ def _docker() -> str:
     return exe
 
 
+def _container_name() -> str:
+    return f"openfoam-agent-{uuid.uuid4().hex[:12]}"
+
+
 def run(command: str, case: str | None = None, timeout: float = 1800,
         root: Path | None = None) -> subprocess.CompletedProcess:
     """Run a bash command in the OpenFOAM container.
 
-    `case` is a folder name under the runs root; the command runs inside it.
+    `case` is a folder name under the runs root; the command runs inside it. After `timeout`
+    seconds the container is stopped and FoamTimeoutError raised.
     """
     root = root or config.runs_root()
+    name = _container_name()
     workdir = f"{CONTAINER_RUNS}/{case}" if case else CONTAINER_RUNS
     script = f"cd {shlex.quote(workdir)} && {command}"
     try:
         return subprocess.run(
-            [_docker(), "run", "--rm", "-v", f"{root}:{CONTAINER_RUNS}",
+            [_docker(), "run", "--rm", "--name", name, "-v", f"{root}:{CONTAINER_RUNS}",
              config.IMAGE, "bash", "-c", script],
             capture_output=True, text=True, timeout=timeout,
         )
     except subprocess.TimeoutExpired as exc:
-        raise FoamAgentError(f"command timed out after {timeout:.0f} s: {command}") from exc
+        # the timeout stops the docker client only: the solver goes on until its container is killed
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            subprocess.run([_docker(), "kill", name], capture_output=True, timeout=60)
+        raise FoamTimeoutError(f"command timed out after {timeout:.0f} s: {command}") from exc
 
 
 def check_available() -> dict:

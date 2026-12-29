@@ -1,9 +1,9 @@
 """Case templates: which tutorial to start from, what the agent may change, and
 the monitors that the automatic checks read.
 
-Each template is an OpenFOAM v2406 tutorial (or, for the sphere, a case written here by
-`build`, since no tutorial has this geometry) plus a few changes made when the case is
-created (see `setup`):
+Each template is an OpenFOAM v2406 tutorial (or, for the sphere and the heated cavity, a case
+written here by `build`, since the tutorials do not have them) plus a few changes made when the
+case is created (see `setup`):
 - function objects in system/monitors, written at every iteration/time step,
   so that convergence of the key quantities can be checked afterwards;
 - pitzDaily: the inlet k, epsilon and omega are computed from the inlet
@@ -191,6 +191,15 @@ def _scale_blocks(case: Path, factor: float) -> dict:
             "new": f"cell counts x{factor:g} ({cells} cells)"}
 
 
+def _square_mesh(case: Path, n: int) -> dict:
+    """n x n cells in the single block of a square 2D cavity."""
+    rel = "system/blockMeshDict"
+    text = _read(case, rel)
+    new = re.sub(r"(hex\s*\([\d\s]+\)\s*)\(\d+\s+\d+\s+(\d+)\)", rf"\g<1>({n} {n} \g<2>)", text)
+    (case / rel).write_text(new)
+    return {"file": rel, "entry": "blocks", "old": None, "new": f"({n} {n} 1) = {n * n} cells"}
+
+
 def load_meta(case: Path) -> dict:
     path = case / "case.json"
     return json.loads(path.read_text()) if path.exists() else {}
@@ -366,12 +375,7 @@ def _cavity_apply(case: Path, name: str, value) -> list[dict]:
     if name == "write_interval":
         return [_set(case, "system/controlDict", "writeInterval", str(int(value)))]
     if name == "mesh_cells":
-        n = int(value)
-        text = _read(case, "system/blockMeshDict")
-        new = re.sub(r"(hex\s*\([\d\s]+\)\s*)\(\d+\s+\d+\s+(\d+)\)", rf"\g<1>({n} {n} \g<2>)", text)
-        (case / "system/blockMeshDict").write_text(new)
-        return [{"file": "system/blockMeshDict", "entry": "blocks", "old": None,
-                 "new": f"({n} {n} 1) = {n * n} cells"}]
+        return [_square_mesh(case, int(value))]
     raise FoamAgentError(f"unknown parameter {name}")
 
 
@@ -804,7 +808,272 @@ SPHERE = Template(
 )
 
 
-TEMPLATES = {t.name: t for t in (PITZ, CAVITY, DAMBREAK, SPHERE)}
+# --- heated cavity ---------------------------------------------------------------
+
+HEATED_SIZE = 0.1          # m, side of the square box
+HEATED_T0 = 300.0          # K, mean temperature of the two walls
+HEATED_BETA = 1 / 300      # 1/K, thermal expansion of a gas at 300 K (1 / T)
+HEATED_PR = 0.71           # Prandtl number of air
+GRAVITY = 9.81             # m/s2
+
+
+def rayleigh_number(temperature_difference: float, nu: float) -> float:
+    """Ra = g beta dT L^3 / (nu a), with the thermal diffusivity a = nu / Pr."""
+    return (GRAVITY * HEATED_BETA * temperature_difference * HEATED_SIZE ** 3
+            * HEATED_PR / nu ** 2)
+
+
+def _heated_build(dest: Path) -> None:
+    """The base case: a closed square box of 0.1 m filled with air, hot on the left, cold on the
+    right, insulated above and below; 1 K between the walls (Ra = 1e5)."""
+    def on_walls(condition: str) -> str:
+        return "".join(f"    {p:14s} {{ {condition} }}\n"
+                       for p in ("hotWall", "coldWall", "insulatedWalls"))
+    empty = "    frontAndBack   { type empty; }\n"
+    files = {
+        "system/blockMeshDict": _FOAM.format(cls="dictionary", obj="blockMeshDict") + f"""
+scale {HEATED_SIZE:g};
+vertices ( (0 0 0) (1 0 0) (1 1 0) (0 1 0) (0 0 0.1) (1 0 0.1) (1 1 0.1) (0 1 0.1) );
+blocks ( hex (0 1 2 3 4 5 6 7) (80 80 1) simpleGrading (1 1 1) );
+edges ();
+boundary
+(
+    hotWall        {{ type wall; faces ((0 4 7 3)); }}
+    coldWall       {{ type wall; faces ((1 2 6 5)); }}
+    insulatedWalls {{ type wall; faces ((0 1 5 4) (3 7 6 2)); }}
+    frontAndBack   {{ type empty; faces ((0 3 2 1) (4 5 6 7)); }}
+);
+""",
+        "system/controlDict": _FOAM.format(cls="dictionary", obj="controlDict") + """
+application     buoyantBoussinesqSimpleFoam;
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         10000;
+deltaT          1;
+writeControl    timeStep;
+writeInterval   10000;
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  10;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable true;
+""",
+        "system/fvSchemes": _FOAM.format(cls="dictionary", obj="fvSchemes") + """
+ddtSchemes      { default steadyState; }
+gradSchemes     { default Gauss linear; }
+divSchemes
+{
+    default         none;
+    div(phi,U)      bounded Gauss linear;
+    div(phi,T)      bounded Gauss linear;
+    div((nuEff*dev2(T(grad(U))))) Gauss linear;
+}
+laplacianSchemes { default Gauss linear corrected; }
+interpolationSchemes { default linear; }
+snGradSchemes   { default corrected; }
+""",
+        "system/fvSolution": _FOAM.format(cls="dictionary", obj="fvSolution") + """
+solvers
+{
+    p_rgh   { solver GAMG; smoother GaussSeidel; tolerance 1e-12; relTol 0.05; }
+    "(U|T)" { solver PBiCGStab; preconditioner DILU; tolerance 1e-14; relTol 0.1; }
+}
+SIMPLE
+{
+    nNonOrthogonalCorrectors 0;
+    pRefCell        0;
+    pRefValue       0;
+    residualControl { p_rgh 1e-06; U 1e-06; T 1e-06; }
+}
+relaxationFactors
+{
+    fields    { p_rgh 0.3; }
+    equations { U 0.7; T 0.95; }
+}
+""",
+        "constant/transportProperties": _FOAM.format(cls="dictionary", obj="transportProperties")
+        + f"""
+transportModel  Newtonian;
+nu              1.5237e-05;     // air at about 295 K; 1 K between the walls gives Ra = 1e5
+beta            {HEATED_BETA:.8g};
+TRef            {HEATED_T0:g};
+Pr              {HEATED_PR:g};
+Prt             0.85;           // read by the solver, not used by a laminar flow
+""",
+        "constant/turbulenceProperties": _FOAM.format(cls="dictionary", obj="turbulenceProperties")
+        + "\nsimulationType  laminar;\n",
+        "constant/g": _FOAM.format(cls="uniformDimensionedVectorField", obj="g")
+        + f"\ndimensions      [0 1 -2 0 0 0 0];\nvalue           (0 -{GRAVITY:g} 0);\n",
+        "0/U": _FOAM.format(cls="volVectorField", obj="U") + f"""
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+boundaryField
+{{
+{on_walls("type noSlip;")}{empty}}}
+""",
+        "0/T": _FOAM.format(cls="volScalarField", obj="T") + f"""
+dimensions      [0 0 0 1 0 0 0];
+internalField   uniform {HEATED_T0:g};
+boundaryField
+{{
+    hotWall        {{ type fixedValue; value uniform {HEATED_T0 + 0.5:g}; }}
+    coldWall       {{ type fixedValue; value uniform {HEATED_T0 - 0.5:g}; }}
+    insulatedWalls {{ type zeroGradient; }}
+    frontAndBack   {{ type empty; }}
+}}
+""",
+        "0/p_rgh": _FOAM.format(cls="volScalarField", obj="p_rgh") + f"""
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{{
+{on_walls("type fixedFluxPressure; rho rhok; value uniform 0;")}{empty}}}
+""",
+        "0/p": _FOAM.format(cls="volScalarField", obj="p") + f"""
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{{
+{on_walls("type calculated; value uniform 0;")}{empty}}}
+""",
+        "0/alphat": _FOAM.format(cls="volScalarField", obj="alphat") + f"""
+dimensions      [0 2 -1 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{{
+{on_walls("type calculated; value uniform 0;")}{empty}}}
+""",
+    }
+    for rel, text in files.items():
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        (dest / rel).write_text(text)
+
+
+def _heated_setup(case: Path) -> None:
+    (case / "system/monitors").write_text(_HEADER + """gradT
+{
+    type            grad;
+    libs            (fieldFunctionObjects);
+    field           T;
+    result          gradT;
+    log             false;
+    executeControl  timeStep;
+    executeInterval 1;
+    writeControl    none;
+}
+""" + _surface("hotWallGradT", "hotWall", "areaNormalAverage", "gradT")
+        + _surface("coldWallGradT", "coldWall", "areaNormalAverage", "gradT"))
+    _monitor_include(case)
+
+
+def _heated_apply(case: Path, name: str, value) -> list[dict]:
+    if name == "temperature_difference":
+        return [_set(case, "0/T", f"boundaryField/{patch}/value",
+                     f"uniform {HEATED_T0 + sign * value / 2:.10g}")
+                for patch, sign in (("hotWall", 1), ("coldWall", -1))]
+    if name == "nu":
+        return [_set(case, "constant/transportProperties", "nu", f"{value:g}")]
+    if name == "mesh_cells":
+        return [_square_mesh(case, int(value))]
+    if name == "max_iterations":
+        return [_set(case, "system/controlDict", "endTime", str(int(value))),
+                _set(case, "system/controlDict", "writeInterval", str(int(value)))]
+    if name == "residual_tolerance":
+        return [_set(case, "system/fvSolution", f"SIMPLE/residualControl/{f}", f"{value:g}")
+                for f in ("p_rgh", "U", "T")]
+    if name == "relaxation_factor":
+        return [_set(case, "system/fvSolution", "relaxationFactors/equations/U", f"{value:g}"),
+                _set(case, "system/fvSolution", "relaxationFactors/fields/p_rgh",
+                     f"{1 - value:g}")]
+    raise FoamAgentError(f"unknown parameter {name}")
+
+
+def wall_temperature_difference(case: Path) -> float | None:
+    """T(hotWall) - T(coldWall) in 0/T, or None if one of them is not a uniform value."""
+    hot, cold = (fd.parse_uniform(_get(case, "0/T", f"boundaryField/{p}/value"))
+                 for p in ("hotWall", "coldWall"))
+    if isinstance(hot, float) and isinstance(cold, float):
+        return round(hot - cold, 8)
+    return None
+
+
+def _heated_read(case: Path) -> dict:
+    text = (case / "system/blockMeshDict").read_text() if (case / "system/blockMeshDict").exists() else ""
+    blocks = _blocks(text) if "blocks" in text else []
+    return {
+        "temperature_difference": wall_temperature_difference(case),
+        "nu": fd.to_float(_get(case, "constant/transportProperties", "nu")),
+        "mesh_cells": blocks[0][0] if blocks else None,
+        "max_iterations": fd.to_float(_get(case, "system/controlDict", "endTime")),
+        "residual_tolerance": fd.to_float(_get(case, "system/fvSolution", "SIMPLE/residualControl/U")),
+        "relaxation_factor": fd.to_float(_get(case, "system/fvSolution", "relaxationFactors/equations/U")),
+    }
+
+
+def _heated_derived(p: dict) -> dict:
+    out = {}
+    dt, nu = p.get("temperature_difference"), p.get("nu")
+    if dt and nu:
+        ra = rayleigh_number(dt, nu)
+        out["rayleigh_number"] = float(f"{ra:.4g}")
+        out["prandtl_number"] = HEATED_PR
+        if ra > 1.5e6:
+            out["warning"] = (f"Rayleigh number {ra:.2g}: this template was compared with published "
+                              f"values up to 1e6. Above, use a finer mesh; above about 1e8 the flow "
+                              f"is no longer steady")
+    return out
+
+
+HEATED = Template(
+    name="heatedCavity",
+    tutorial=None,
+    solver="buoyantBoussinesqSimpleFoam",
+    description="2D closed square box (0.1 m x 0.1 m) filled with air: the left wall is hot, the "
+                "right wall is cold, the top and the bottom are insulated. The air rises along the "
+                "hot wall and falls along the cold wall. The Rayleigh number is proportional to the "
+                "temperature difference (1 K gives Ra = 1e5 with the default viscosity). Patches: "
+                "hotWall, coldWall, insulatedWalls, frontAndBack. The monitors write the average "
+                "temperature gradient on the two walls, which gives the Nusselt number (heat that "
+                "crosses the box, divided by the heat that would cross still air).",
+    physics="steady, laminar natural convection with heat transfer (Boussinesq approximation)",
+    equations="continuity + steady Navier-Stokes with buoyancy + temperature equation (SIMPLE), "
+              "no turbulence model",
+    validation="de Vahl Davis (1983), Int. J. Numer. Methods Fluids 3: average Nusselt number of "
+               "a square box of air, at Ra = 1e3 to 1e6",
+    parameters={
+        "temperature_difference": Parameter("temperature_difference", "K", "temperature of the hot "
+                                            "wall minus temperature of the cold wall (their mean "
+                                            "stays at 300 K)", 1.0, float, min=1e-3, max=30),
+        "nu": Parameter("nu", "m2/s", "kinematic viscosity (the Prandtl number stays at 0.71)",
+                        1.5237e-5, float, min=1e-7, max=1e-2),
+        "mesh_cells": Parameter("mesh_cells", "-", "cells in each direction", 80, int, min=10,
+                                max=400),
+        "max_iterations": Parameter("max_iterations", "-", "maximum SIMPLE iterations (endTime)",
+                                    10000, int, min=10, max=100000),
+        "residual_tolerance": Parameter("residual_tolerance", "-", "SIMPLE stops when the initial "
+                                        "residuals of U, T and p_rgh fall below this value", 1e-6,
+                                        float, min=1e-9, max=1e-1),
+        "relaxation_factor": Parameter("relaxation_factor", "-", "under-relaxation factor of U; "
+                                       "p_rgh gets 1 minus this value. Lower it (e.g. 0.5) when the "
+                                       "iterations oscillate", 0.7, float, min=0.1, max=0.95),
+    },
+    monitors="hotWallGradT, coldWallGradT (area average of the normal temperature gradient)",
+    setup=_heated_setup, apply=_heated_apply, read=_heated_read, derived=_heated_derived,
+    reference={"gravity": (0.0, -9.81, 0.0),
+               "boundaries": {
+                   "0/U": {"hotWall": "wall", "coldWall": "wall", "insulatedWalls": "wall"},
+                   "0/p_rgh": {"hotWall": "gradient", "coldWall": "gradient",
+                               "insulatedWalls": "gradient"},
+                   "0/T": {"hotWall": "held", "coldWall": "held",
+                           "insulatedWalls": "insulated"}}},
+    build=_heated_build,
+)
+
+
+TEMPLATES = {t.name: t for t in (PITZ, CAVITY, DAMBREAK, SPHERE, HEATED)}
 
 
 def get_template(name: str) -> Template:

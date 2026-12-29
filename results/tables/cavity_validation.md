@@ -1,6 +1,6 @@
 **Lid-driven cavity at Re = 100 against Ghia et al. (1982)**
 
-| mesh | cells | time step (s) | Courant | u: RMS error | u: max error | v: RMS error | v: max error | |U| centre / U_lid | verdict |
+| mesh | cells | time step (s) | Courant | u: RMS error | u: max error | v: RMS error | v: max error | \|U\| centre / U_lid | verdict |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | 20 x 20 | 400 | 0.004 | 0.8 | 0.00607 | 0.0127 | 0.00618 | 0.00875 | 0.202 | CONVERGED |
 | 40 x 40 | 1 600 | 0.002 | 0.8 | 0.00113 | 0.00269 | 0.00428 | 0.00854 | 0.213 | CONVERGED |

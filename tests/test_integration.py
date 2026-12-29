@@ -1,8 +1,11 @@
-"""End-to-end runs in Docker: cavity (fast) and fault detection on pitzDaily."""
+"""End-to-end runs in Docker: the tutorial cases, the detection of faults, the time limit."""
+import subprocess
+
 import pytest
 
 import openfoam_agent as oa
-from openfoam_agent.errors import FoamAgentError
+from openfoam_agent import docker
+from openfoam_agent.errors import FoamAgentError, FoamTimeoutError
 
 pytestmark = pytest.mark.docker
 
@@ -52,6 +55,9 @@ def test_unknown_case_and_bad_parameter(runs):
 def test_dambreak_water_balance_includes_outflow(runs):
     oa.create_case("db", "damBreak", {"end_time": 0.6})
     assert oa.generate_mesh("db")["ok"]
+    # blockMesh put the front and the back, left out of blockMeshDict, in defaultFaces
+    info = oa.inspect_case("db")
+    assert "defaultFaces" in info["patches"] and info["problems_found"] == []
     assert oa.run_solver("db")["status"] == "completed"
     mb = oa.check_mass_balance("db")
     # water splashes out through the open top: the volume drops, but the balance closes
@@ -66,6 +72,8 @@ def test_pitzdaily_end_to_end(runs):
     assert oa.run_solver("pz")["status"] == "completed"
     conv = oa.check_convergence("pz")
     assert conv["converged"] and conv["verdict"].startswith("CONVERGED"), conv["verdict"]
+    mass = next(c for c in conv["checks"] if c["check"] == "mass conservation")
+    assert mass["unit"] == "%" and mass["value"] < mass["threshold"] == 0.1
     xr = oa.compute_reattachment("pz")
     # converged reference of the studies (results/tables/velocity_sweep.md): 7.02 h
     assert xr["reattachment_over_step_height"] == pytest.approx(7.02, rel=0.02)
@@ -74,6 +82,7 @@ def test_pitzdaily_end_to_end(runs):
     assert any(f.endswith("pressure_field.png") for f in files)
     report = oa.write_report("pz", request="pitzDaily at 10 m/s", conclusions="test")
     text = (runs / "pz" / "results" / "report.md").read_text()
+    assert "%, limit 0.1 %)" in text
     assert "Convergence" in text and "pass" in text, report
 
 
@@ -88,3 +97,11 @@ def test_reversed_gravity_converges_but_is_flagged(runs):
     conv = oa.check_convergence("dbg")
     assert conv["converged"], conv["verdict"]
     assert conv["verdict"].startswith("CONVERGED WITH WARNINGS") and "gravity" in conv["verdict"]
+
+
+def test_the_time_limit_stops_the_container(runs, monkeypatch):
+    monkeypatch.setattr(docker, "_container_name", lambda: "openfoam-agent-test-time-limit")
+    with pytest.raises(FoamTimeoutError, match="timed out after 3 s"):
+        docker.run("sleep 60", timeout=3)
+    names = subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True)
+    assert "openfoam-agent-test-time-limit" not in names.stdout.split()

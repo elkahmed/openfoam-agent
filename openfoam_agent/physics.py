@@ -10,8 +10,9 @@ its template comes from (`Template.reference` in templates.py). They need no run
   DIRECTION_MAX_ANGLE_DEG of the template's inflow direction;
 - fluids (constant/transportProperties): positive viscosities and densities; in two-phase
   cases, the first phase (alpha = 1, the liquid) is denser than the second;
-- boundary conditions of the velocity and the pressure: each patch keeps the role it has in the
-  template (ROLES: a no-slip wall stays a wall, the outlet keeps fixing the pressure level...).
+- boundary conditions of the velocity and the pressure (and of the temperature): each patch
+  keeps the role it has in the template (ROLES: a no-slip wall stays a wall, the outlet keeps
+  fixing the pressure level, a hot wall keeps its temperature...).
   Only the role is compared, not the type: noSlip and a fixedValue of (0 0 0) are both walls.
 
 A warning stops nothing, since the user may want another set-up: the agent must say whether the
@@ -125,7 +126,7 @@ def check_fluids(tp: fd.FoamDict) -> list[str]:
     return out
 
 
-#: The role of a boundary condition, by field kind ("U" or "p", which covers p_rgh) and type.
+#: The role of a boundary condition, by field kind ("U", "T" or "p", which covers p_rgh) and type.
 #: A fixedValue velocity is a wall when it is zero and an imposed velocity otherwise.
 ROLES = {
     "U": {
@@ -145,11 +146,18 @@ ROLES = {
                      "symmetry", "symmetryPlane", "slip"),
         "empty": ("empty", "wedge"),
     },
+    "T": {
+        "held": ("fixedValue", "uniformFixedValue"),
+        "insulated": ("zeroGradient",),
+        "flux": ("fixedGradient", "uniformFixedGradient"),
+        "empty": ("empty", "wedge"),
+    },
 }
 _ROLE_TEXT = {"wall": "a no-slip wall", "imposed": "an imposed velocity",
               "outflow": "an outflow condition", "slip": "a slip or symmetry condition",
               "empty": "an empty (2D) patch", "fixed": "a fixed pressure level",
-              "gradient": "a zero-gradient pressure"}
+              "gradient": "a zero-gradient pressure", "held": "a wall at a fixed temperature",
+              "insulated": "an insulated wall", "flux": "a wall with a given heat flux"}
 _CONSEQUENCE = {
     ("wall", "slip"): "the wall no longer slows the flow, so there is no boundary layer",
     ("wall", "outflow"): "fluid can now cross the wall",
@@ -160,6 +168,9 @@ _CONSEQUENCE = {
     ("outflow", "imposed"): "the velocity is now imposed at the exit",
     ("fixed", "gradient"): "the pressure level is no longer fixed on this patch",
     ("gradient", "fixed"): "the pressure is now imposed on this patch",
+    ("held", "insulated"): "no heat crosses this wall any more",
+    ("insulated", "held"): "heat now crosses this wall",
+    ("insulated", "flux"): "heat now crosses this wall",
 }
 
 
@@ -185,7 +196,7 @@ def check_boundaries(path: Path, reference: dict, skip: tuple = ()) -> list[str]
         bf = _read(path / rel, "boundaryField")
         if not isinstance(bf, fd.FoamDict):
             continue
-        kind = "U" if rel.endswith("/U") else "p"
+        kind = rel[-1] if rel in ("0/U", "0/T") else "p"
         for patch, ref_role in patches.items():
             spec = bf.get(patch)
             if not isinstance(spec, fd.FoamDict) or (rel, patch) in skip:

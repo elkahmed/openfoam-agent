@@ -3,23 +3,23 @@
 What was done, what went wrong and how it was fixed, in order. Dates are those of the
 commits and of the work sessions.
 
-## 2026-11-04: prototype and midterm defense
+## 2026-11-04: prototype and midterm slides
 
 - Project brief read; track B chosen: an existing agent (Claude Code) plus our own MCP server,
   Skill and benchmark.
 - OpenFOAM v2406 runs in Docker (`opencfd/openfoam-default:2406`), so every team member gets
   the same version on macOS, Windows or Linux.
-- First tool layer in Python (`prototype/foam_tools.py`): copy the pitzDaily tutorial, set the
-  inlet velocity, run blockMesh and simpleFoam, parse the residuals, compute the mass
-  imbalance and the reattachment length.
+- First tool layer in Python (a prototype, replaced later by `openfoam_agent/`): copy the
+  pitzDaily tutorial, set the inlet velocity, run blockMesh and simpleFoam, parse the residuals,
+  compute the mass imbalance and the reattachment length.
 - First results at 10 and 15 m/s (k-epsilon): "converged" after about 285 iterations, x_r / h
   6.93 and 7.14. The December studies showed that these runs had stopped too early (see
   below).
-- Midterm defense slides.
+- Slides of the midterm defense (5 November).
 
 ## 2026-12-17: README
 
-- README rewritten for the group: goal, status, roles, first results.
+- README rewritten: goal, status, roles, first results.
 
 ## 2026-12-19: tool layer v1, MCP server, Skill, studies, benchmark
 
@@ -35,11 +35,11 @@ Tool layer (`openfoam_agent/`), written from the prototype:
   profiles, field figures, CSV and VTK export; Markdown report (`report.py`).
 - MCP server with 20 tools (`server.py`), MCP Python SDK 2.4.
 
-Skill (`.claude/skills/openfoam-cfd/SKILL.md`): workflow, failure playbook, three-attempt
+Skill (`openfoam-cfd`): workflow, failure playbook, three-attempt
 limit, physical sanity checks, reporting rules.
 
 CFD studies (`studies/`), validation data (`validation/ghia1982_re100.csv`), benchmark
-(`benchmark/`: 12 tasks, runner, grader, oracle), 29 tests, figures and tables for the report.
+(`benchmark/`: 12 tasks, runner, grader, oracle), 39 tests, figures and tables for the report.
 
 ### Problems found and fixed
 
@@ -52,7 +52,7 @@ CFD studies (`studies/`), validation data (`validation/ghia1982_re100.csv`), ben
 | Setting `relaxationFactors/equations/".*"` added a second entry instead of changing the existing one | quoted regular-expression keys were not matched | key paths are split and unquoted before the lookup |
 | Cavity runs failed the mass check | the check used the largest continuity error of the whole run, which comes from the impulsive start | the check uses the last part of the run |
 | damBreak failed the Courant check (1.33 > 1) | with an adaptive time step the Courant number overshoots maxCo for single steps | limit of 1.5 x maxCo for adaptive time steps |
-| damBreak lost 2.16 % of its water | water splashes out through the open top boundary between 0.3 and 0.6 s | a monitor integrates the water flux through the top; the balance closes within 0.0003 % |
+| damBreak lost 2.16 % of its water | water splashes out through the open top boundary between 0.3 and 0.6 s | a monitor integrates the water flux through the top; the balance closes with an error of 0.0002 % |
 | Realizable k-epsilon had no reattachment length | it reattaches on the inclined wall of the contraction, outside the straight part of the lower wall that was searched | the search follows the whole lower wall with the wall shear stress along the wall |
 | Cavity figures failed on the 128 x 128 mesh | cell centres are written with 6 significant digits, so equal coordinates differ in the last digit and the grid could not be rebuilt by sorting | cells are placed on the grid from their coordinates |
 | Pure water (alpha = 1) and round-off values just below 0 were left blank in the damBreak figures | contour levels did not include the extreme values | padded contour levels |
@@ -92,7 +92,7 @@ passes 12 of 12 tasks with the stricter grader; the naive control is still rejec
 prices. With the MCP server and Skill: 34 of 36 runs solved and no false convergence claim;
 without: 6 of 36 solved and 27 false convergence claims, all of them the tutorial's residual
 tolerance reported as convergence. Results, statistics and the two failures with the tools
-(checked by hand) are in the test report, section 6. The summary now adds a per-task sign
+are in the test report, section 6. The summary now adds a per-task sign
 test, because the runs of one task are not independent.
 
 The measured reattachment length of Pitz & Daily (1983) was found in a DOE report that
@@ -120,7 +120,7 @@ The MCP server brings most of the gain. The Skill alone helps only when the agen
 which it almost never does to repair a case. On top of the server, the Skill mainly teaches the
 agent to report a "converged with warnings" verdict as converged.
 
-While checking the failures by hand, a bias of the grader in favour of the MCP configurations
+While reading the failures, a bias of the grader in favour of the MCP configurations
 was found and fixed (the inlet turbulence of pitzDaily, see the problems table). The damBreak
 prompts state that "Converged: yes" means a valid run, because the run is transient. Details
 are in the test report, section 6.
@@ -159,7 +159,7 @@ We listed the weak points of the project after the first experiment and worked o
   and keeps the task in a separate record folder.
 - **Audit of the grader.** 28 runs of the first experiment, two per task, were read against the
   grader: it agrees on the outcome of all 28 (`docs/grader_audit.md`). The reading was done
-  with an AI assistant; a blind reading by a team member is still to do.
+  with an AI assistant.
 - **More models, and another agent.** The final experiment runs the 16 tasks with Claude Haiku
   5.5 and Claude Sonnet 5.5 (three runs per task and configuration) and a pilot with OpenAI's
   Codex CLI (one run per task and configuration). Claude Opus 5.5 was left out: about
@@ -215,7 +215,85 @@ We listed the weak points of the project after the first experiment and worked o
   three runs allowed). The plausibility warning appeared in 6 runs of Haiku and Codex, on the
   reversed gravity and the slip wall; Sonnet never called `inspect_case` on those tasks.
 
-## Still to do
+## 2026-12-21: related work, and success counted by completion
 
-- Blind reading of the grader audit by a team member.
-- Demo video, the table of who did what, final review of the report and slides.
+- **Related work checked at the source.** MetaOpenFOAM, OpenFOAMGPT (and 2.0), Foam-Agent (and
+  2.0) and CFD-copilot build their own OpenFOAM agent; several OpenFOAM MCP servers are public,
+  and Foam-Agent 2.0 exposes its functions to Claude Code through MCP. The midterm slides
+  quoted Foam-Agent at 88 % of 110 tasks: its journal version (CMAME 2026) gives 88.2 %
+  "execution success", and Foam-Agent 2.0 defines success as the cases "that ran successfully
+  through the agentic framework", i.e. completion. Added to the report.
+- **Success counted by completion.** `summarize.py` now also counts the runs in which every
+  requested case was set up with the requested parameters and ran to a result on disk
+  (`final_models_execution`). Alone, Haiku passes 48 of 48 runs that way (17 solved), Sonnet 45
+  of 48 (22 solved), Codex 16 of 16 (15 solved). A benchmark that counts completion would not
+  see the gap that the tools close.
+
+## 2026-12-22: deliverables of the final defense
+
+- **Report** on the Word template of the course (introduction, objective, organizational
+  implementation, project content, technical solution, results and conclusions).
+- **Demo video**: first version, which replays three recorded runs of the final experiment.
+- **Slides** in the style of the midterm slides.
+
+## 2026-12-25: final review
+
+We went through the whole project again: the code, the documents, and what we had announced at
+the midterm defense.
+
+- **A run stopped by its time limit went on in the background.** The limit stopped the docker
+  command but not the container, so the solver kept using the processor and could write in the
+  case folder during the next run. The container now has a name and is killed, and the run counts
+  as one of the three attempts.
+- **A value without its unit.** `check_convergence` gave the mass imbalance as `0.00026`, without
+  saying that it is a percentage. In their answers some agents wrote it in m³/s, or multiplied it
+  by 100 (0.04 % instead of 0.0004 %). No verdict was affected, and the grader does not read this
+  value. The tool now gives the unit.
+- **A false alarm on damBreak.** blockMesh puts the faces that are not named in `blockMeshDict`
+  (the front and the back of the tank) in a patch called `defaultFaces`. Before the mesh was made,
+  `inspect_case` said that this patch did not exist, and reported three problems on a correct
+  case. 10 of the 14 damBreak runs of the final experiment with our tools saw this message. All 14
+  solved their task, so the agents ignored it, but a tool that gives false alarms is not trusted
+  for long.
+- **Small fixes.** Reading the velocity probes failed when the solver had stopped before writing
+  any. The documentation of the grader said that the pressure rise changes by 1.3 % between the
+  relaxation factors 0.9 and 0.5: it is 1.1 % (1.3 % is the difference with the reference run).
+  The README asked for Python 3.11, but the pinned version of numpy needs 3.12.
+- **A slow installation on Intel Macs.** The newest version of `cryptography`, a package needed by
+  `mcp`, is no longer published in compiled form for these computers, so `make setup` compiled it
+  for two minutes, and would have failed without a Rust compiler. It now takes the newest version
+  that is already compiled (58 s instead of 2 min 56 s).
+- **Tests**: 3 more, 126 in all. They also pass on a new clone of the repository.
+- **Repository.** The Skill is now in `skills/`, and `make setup` links it where Claude Code looks
+  for it. The README went from 580 to 180 lines; the details are in `docs/`. The prototype of the
+  midterm was removed.
+
+## 2026-12-29: demo video
+
+- **Demo video**: filmed in one take with Claude Code and Haiku 5.5, on the three levels of the
+  brief. The agent runs pitzDaily at 15 m/s, compares it with 10 and 20 m/s, then repairs the case
+  with the wrong patch name. In the repair, the first run stopped after 283 iterations and
+  `check_convergence` refused it, because the pressure was still changing by 4.8 %. The agent used
+  a stricter tolerance, and the second run converged after 373 iterations. The recording is shown
+  at its real speed, with short texts. It replaces the first version of 22 December.
+
+## 2026-12-29: a case with heat transfer
+
+At the midterm defense we had shown only pitzDaily, and we were advised to try more complex
+equations. damBreak and the sphere had been added since. We added a case with heat transfer.
+
+- **The `heatedCavity` template.** A closed box of air with a hot wall and a cold wall, solved by
+  buoyantBoussinesqSimpleFoam: an equation for the temperature is added to those of the flow, and
+  the temperature moves the air. The key quantity is the average Nusselt number, and
+  `check_convergence` also checks that the heat that enters leaves.
+- **Validation.** 7 simulations, from Ra = 1e3 to 1e6. On 160 x 160 cells, the Nusselt number is
+  at most 0.7 % from the values of de Vahl Davis (1983).
+- **Iterations that did not settle.** With the first relaxation factors (0.8 for the velocity), the
+  coarse meshes oscillated and `check_convergence` refused them. With 0.7 they converge.
+- **A patch pattern that hid a wall.** The first version named the walls with a regular expression
+  in the field files, and the check of the boundary conditions did not see them. Each wall is now
+  written by its name.
+- **Not in the benchmark.** The case came after the experiments. We only gave one request to Haiku
+  with our tools, three times: compare 0.1 K and 1 K between the walls. The three runs are solved,
+  in less than a minute each. We did not run the agent alone.
+- **Tests**: 8 more, 134 in all. The studies now have 43 simulations.

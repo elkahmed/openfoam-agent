@@ -235,6 +235,19 @@ def mesh_patches(name: str) -> dict[str, str]:
     return {}
 
 
+def _default_patch(name: str) -> set[str]:
+    """Before the mesh exists: the patch that blockMesh makes for the faces left out of
+    'boundary', such as the front and the back of damBreak. It may carry boundary conditions."""
+    path = case_dir(name)
+    bmd = path / "system" / "blockMeshDict"
+    if fd.read_patches(path) or not bmd.exists():
+        return set()
+    try:
+        return {str(fd.get(fd.parse(bmd.read_text()), "defaultPatch/name") or "defaultFaces")}
+    except FoamSyntaxError:
+        return set()
+
+
 def set_boundary_condition(name: str, field: str, patch: str, type: str, value=None,
                            extra: dict | None = None) -> dict:
     """Replace the boundary condition of one patch in 0/<field>."""
@@ -245,7 +258,7 @@ def set_boundary_condition(name: str, field: str, patch: str, type: str, value=N
         fields = sorted(p.name for p in (path / "0").iterdir()) if (path / "0").is_dir() else []
         raise FoamAgentError(f"field file {rel} does not exist. Fields in 0/: {fields}")
     patches = mesh_patches(name)
-    if patches and patch not in patches:
+    if patches and patch not in patches and patch not in _default_patch(name):
         raise FoamAgentError(f"patch '{patch}' is not in the mesh. Patches: {sorted(patches)}")
     if not re.fullmatch(r"[A-Za-z][\w:]*", type or ""):
         raise FoamAgentError(f"invalid boundary condition type {type!r}")
@@ -377,6 +390,7 @@ def inspect_case(name: str) -> dict:
     out["physics"] = physics
     patches = mesh_patches(name)
     out["patches"] = patches
+    known = set(patches) | _default_patch(name)
     bcs = {}
     for key, d in parsed.items():
         if not key.startswith("0/"):
@@ -396,7 +410,7 @@ def inspect_case(name: str) -> dict:
             for p in patches:
                 if p not in names and not any(re.fullmatch(r, p) for r in regex if _safe(r)):
                     problems.append(f"{key}: no boundary condition for patch '{p}'")
-            for p in names - set(patches):
+            for p in names - known:
                 if p not in bf.regex_keys:
                     problems.append(f"{key}: boundary condition for '{p}', which is not a mesh "
                                     f"patch (patches: {sorted(patches)})")

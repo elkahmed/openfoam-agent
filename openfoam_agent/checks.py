@@ -5,9 +5,10 @@ check_convergence() combines four questions:
 2. Residuals: steady runs must reach the residualControl tolerances; transient
    runs must reach endTime with a Courant number below the limit.
 3. Conservation: inflow = outflow (open domains), small continuity errors
-   (closed domains) or constant water volume (two-phase).
-4. Key quantities (inlet-outlet pressure difference, probe velocity, drag coefficient) no
-   longer change.
+   (closed domains) or constant water volume (two-phase); in the heated cavity, also heat in =
+   heat out.
+4. Key quantities (inlet-outlet pressure difference, probe velocity, drag coefficient, Nusselt
+   number) no longer change.
 It also reports the physical plausibility warnings of physics.py (gravity, inflow direction,
 fluid properties, boundary condition roles): they do not change whether the run converged, but
 turn CONVERGED into CONVERGED WITH WARNINGS, so that the agent says whether the setting is
@@ -26,7 +27,7 @@ from . import foamdict as fd
 from .case import case_dir
 from .errors import FoamAgentError, FoamSyntaxError
 from .logs import SolverLog, parse_solver_log
-from .templates import load_meta
+from .templates import HEATED_SIZE, load_meta, wall_temperature_difference
 
 
 def _application(path) -> str:
@@ -76,8 +77,8 @@ def read_probes(path, field: str = "U"):
     if not base.is_dir():
         return None, None
     starts = sorted((d for d in base.iterdir() if d.is_dir()), key=lambda d: float(d.name))
-    f = starts[-1] / field
-    if not f.exists():
+    f = starts[-1] / field if starts else None
+    if f is None or not f.exists():
         return None, None
     times, values = [], []
     for line in open(f):
@@ -289,6 +290,20 @@ def key_quantity_series(name: str) -> dict:
             out["mass_imbalance_pct"] = {"x": qin[:n, 0],
                                          "y": 100 * np.abs(qin[:n, 1] + qout[:n, 1]) / np.abs(qin[:n, 1]),
                                          "label": "mass imbalance", "unit": "%"}
+    if template == "heatedCavity":
+        hot = _monitor(path, "hotWallGradT", "surfaceFieldValue.dat")
+        cold = _monitor(path, "coldWallGradT", "surfaceFieldValue.dat")
+        dt = wall_temperature_difference(path)
+        if hot is not None and cold is not None and len(hot) and len(cold) and dt:
+            # mean gradient along the outward normal: positive on the wall that heats the air
+            n = min(len(hot), len(cold))
+            q_hot, q_cold = hot[:n, 1], cold[:n, 1]
+            out["nusselt_number"] = {"x": hot[:n, 0], "y": q_hot * HEATED_SIZE / dt,
+                                     "label": "average Nusselt number of the hot wall", "unit": "-"}
+            with np.errstate(divide="ignore", invalid="ignore"):
+                out["heat_imbalance_pct"] = {
+                    "x": hot[:n, 0], "y": 100 * np.abs(q_hot + q_cold) / np.abs(q_hot),
+                    "label": "difference between the heat of the hot and the cold wall", "unit": "%"}
     if template == "cavity":
         t, v = read_probes(path, "U")
         if t is not None and len(t):
@@ -302,6 +317,19 @@ def key_quantity_series(name: str) -> dict:
     return out
 
 
+def check_heat_balance(name: str) -> dict:
+    """Heated cavity: the heat that enters by the hot wall leaves by the cold wall (the other
+    walls are insulated), at the last iteration."""
+    s = key_quantity_series(name).get("heat_imbalance_pct")
+    if s is None:
+        raise FoamAgentError("no hotWallGradT / coldWallGradT monitor output: run the solver first")
+    value, limit = float(s["y"][-1]), config.HEAT_IMBALANCE_MAX_PCT
+    return {"case": name, "method": "heat that enters by the hot wall vs heat that leaves by the "
+                                    "cold wall, at the last iteration",
+            "imbalance_pct": value, "limit_pct": limit,
+            "passed": bool(math.isfinite(value) and value <= limit)}
+
+
 def check_key_quantities(name: str) -> dict:
     """Are the monitored key quantities still changing at the end of the run?"""
     path = case_dir(name)
@@ -312,7 +340,7 @@ def check_key_quantities(name: str) -> dict:
                 "reason": "the dam break is unsteady by nature: no steady quantity is expected; "
                           "the water volume conservation is checked by check_mass_balance"}
     key = {"pitzDaily": "pressure_difference", "cavity": "probe_speed_centre",
-           "sphere": "drag_coefficient"}.get(template)
+           "sphere": "drag_coefficient", "heatedCavity": "nusselt_number"}.get(template)
     if key is None:
         return {"case": name, "applicable": False, "reason": "no key quantity defined for this case"}
     if key not in series:
@@ -340,12 +368,14 @@ def check_convergence(name: str) -> dict:
     path = case_dir(name)
     checks = []
 
-    def add(check, passed, detail, value=None, threshold=None, advice=None):
+    def add(check, passed, detail, value=None, threshold=None, advice=None, unit=None):
         c = {"check": check, "passed": passed, "detail": detail}
         if value is not None:
             c["value"] = value
         if threshold is not None:
             c["threshold"] = threshold
+        if unit:
+            c["unit"] = unit
         if advice and not passed:
             c["advice"] = advice
         checks.append(c)
@@ -391,12 +421,23 @@ def check_convergence(name: str) -> dict:
     try:
         mb = check_mass_balance(name)
         val = mb.get("imbalance_pct", mb.get("change_pct", mb.get("max_in_final_window")))
+        # give the unit: some agents read 0.00026 % as a flow rate, or as a fraction
         add("mass conservation", mb["passed"], mb["method"], val,
-            mb.get("limit_pct", mb.get("limit")),
+            mb.get("limit_pct", mb.get("limit")), unit="%" if "limit_pct" in mb else None,
             advice="flow rates do not balance: the solution is not converged or a boundary "
                    "condition is wrong")
     except FoamAgentError as exc:
         add("mass conservation", False, str(exc))
+    if load_meta(path).get("template") == "heatedCavity":
+        try:
+            hb = check_heat_balance(name)
+            add("heat conservation", hb["passed"], hb["method"], hb["imbalance_pct"],
+                hb["limit_pct"], unit="%",
+                advice="the two walls do not exchange the same heat: the solution is not converged "
+                       "(tighter residual_tolerance, more iterations) or the insulated walls let "
+                       "heat through")
+        except FoamAgentError as exc:
+            add("heat conservation", False, str(exc))
     kq = check_key_quantities(name)
     if kq.get("applicable"):
         add("key quantity stable", kq["passed"],

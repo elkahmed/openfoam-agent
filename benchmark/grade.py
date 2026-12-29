@@ -5,9 +5,10 @@
 
 For each run: find the OpenFOAM cases the agent left, read their settings, recompute the
 key results from the final fields (reattachment length, pressure-rise coefficient, cavity
-centre velocity, damBreak water volumes, sphere drag coefficient) in a scratch copy, compare
-with converged reference values (for pitzDaily, those of the same inlet set-up; for the sphere,
-the standard drag curve, since the agent chooses its own mesh), and check the final answer (reported
+centre velocity, damBreak water volumes, sphere drag coefficient, Nusselt number of the heated
+cavity) in a scratch copy, compare with converged reference values (for pitzDaily, those of the
+same inlet set-up; for the sphere and the heated cavity, published values, since the agent
+chooses its own mesh), and check the final answer (reported
 numbers, convergence statement, root cause for faults) and the transcript (tool calls, solver
 runs, cost). Writes grade.json in each run folder.
 """
@@ -76,6 +77,8 @@ def classify(case: Path) -> str:
     bnd = case / "constant" / "polyMesh" / "boundary"
     if bnd.exists() and re.search(r"(?<![a-z])sphere", bnd.read_text(errors="replace").lower()):
         return "sphere"
+    if (case / "0" / "T").exists() and (case / "constant" / "g").exists():
+        return "heatedCavity"
     return "other"
 
 
@@ -149,8 +152,8 @@ def inlet_turbulence(case: Path, s: dict) -> str | None:
     return kinds.pop() if len(kinds) == 1 else "other"
 
 
-CURRENT_TASKS = {t["id"]: t for t in json.loads(
-    (Path(__file__).resolve().parent / "tasks.json").read_text())}
+CURRENT_TASKS = {t["id"]: t for name in ("tasks.json", "extra_tasks.json") for t in json.loads(
+    (Path(__file__).resolve().parent / name).read_text())}
 
 #: boundary conditions of U that impose a velocity, and the entry that holds it
 FIXED_VELOCITY = {"fixedValue": "value"}
@@ -381,6 +384,7 @@ def dambreak_metrics(case: Path, s: dict, tmp: Path) -> dict:
 
 SPHERE_CONTINUE = 300     # iterations added to a steady sphere run to test that Cd has settled
 PITZ_CONTINUE = 500       # the same for a pitzDaily run whose relaxation differs from the reference's
+HEATED_CONTINUE = 500     # the same for a heated cavity run
 _SPHERE_FUNCS = """FoamFile {{ version 2.0; format ascii; class dictionary; object gradeSphere; }}
 functions
 {{
@@ -508,6 +512,94 @@ def sphere_metrics(case: Path, s: dict, tmp: Path) -> dict:
         if force2:
             out["cd_continued"] = cd(force2)
             out["cd_change_when_continued"] = abs(out["cd_continued"] / out["cd"] - 1)
+    return out
+
+
+_HEATED_FUNCS = """
+functions
+{{
+    gradeGradT
+    {{
+        type grad; libs (fieldFunctionObjects); field T; result gradeGradT; log false;
+        executeControl timeStep; executeInterval 1; writeControl none;
+    }}
+    gradeHotWall
+    {{
+        type surfaceFieldValue; libs (fieldFunctionObjects); regionType patch; name {hot};
+        operation areaNormalAverage; fields (gradeGradT); writeFields false; log false;
+        writeControl timeStep; writeInterval 1;
+    }}
+}}
+"""
+
+
+def _numbers_in(raw) -> list[float]:
+    """The numbers of an entry, without its dimensions ([0 2 -1 0 0 0 0])."""
+    return [float(v) for v in re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", raw.split("]")[-1])] \
+        if isinstance(raw, str) else []
+
+
+def heated_metrics(case: Path, s: dict, tmp: Path) -> dict:
+    """Rayleigh number of a closed box between a hot and a cold wall (Boussinesq solvers) and
+    average Nusselt number of the hot wall, recomputed from the final temperature field, then the
+    largest change of this number during HEATED_CONTINUE more iterations without residual control."""
+    t, app = s.get("latest_time"), s.get("application")
+    temp, prop, grav = (_safe_parse(case / f) if (case / f).exists() else None
+                        for f in ("0/T", "constant/transportProperties", "constant/g"))
+    if not t or not app or temp is None or prop is None or grav is None:
+        return {}
+    held = {p: fd.parse_uniform(b.get("value")) for p, b in temp.get("boundaryField", {}).items()
+            if isinstance(b, fd.FoamDict) and b.get("type") == "fixedValue"}
+    held = {p: v for p, v in held.items() if isinstance(v, (int, float))}
+    if len(held) != 2 or len(set(held.values())) != 2:
+        return {"error_heated": "no pair of walls held at two temperatures"}
+    hot, cold = max(held, key=held.get), min(held, key=held.get)
+    dT = held[hot] - held[cold]
+    name = _scratch_copy(case, t, tmp)
+    dst = tmp / name
+    docker.run(f"postProcess -func writeCellCentres -time {t} > log.C 2>&1", case=name, root=tmp,
+               timeout=600)
+    try:
+        width = float(np.linalg.norm(np.subtract(
+            *(np.mean(fd.read_boundary_value(dst / t / "C", p), axis=0) for p in (hot, cold)))))
+    except Exception:                    # no C file, or a patch without face values
+        return {"error_heated": "no face centres on the two walls"}
+    out: dict = {"temperature_difference": dT, "width_m": round(width, 6)}
+    nu, beta, Pr = ((_numbers_in(fd.get(prop, k)) or [None])[-1] for k in ("nu", "beta", "Pr"))
+    g = _numbers_in(fd.get(grav, "value"))
+    if nu and beta and Pr and len(g) == 3:
+        out["prandtl"] = Pr
+        out["rayleigh"] = float(np.linalg.norm(g)) * beta * dT * width ** 3 * Pr / nu ** 2
+
+    def nusselt(folder: str) -> np.ndarray | None:
+        f = next((dst / "postProcessing" / "gradeHotWall").glob(f"{folder}/surfaceFieldValue.dat"),
+                 None)
+        return np.abs(np.loadtxt(f, comments="#", ndmin=2)[:, 1]) * width / dT if f else None
+    funcs = _HEATED_FUNCS.format(hot=hot)
+    (dst / "system" / "gradeHeat").write_text(
+        "FoamFile { version 2.0; format ascii; class dictionary; object gradeHeat; }" + funcs)
+    docker.run(f"{app} -postProcess -dict system/gradeHeat -latestTime > log.gradeHeat 2>&1",
+               case=name, root=tmp, timeout=600)
+    final = nusselt("*")
+    if final is None or not len(final) or not np.isfinite(final[-1]):
+        return out
+    out["nusselt"] = float(final[-1])
+    # continue the run: no residual control, endTime moved on, Nusselt number at every iteration
+    shutil.rmtree(dst / "postProcessing")
+    fvs = dst / "system" / "fvSolution"
+    fvs.write_text(re.sub(r"residualControl\s*\{[^{}]*\}", "residualControl {}", fvs.read_text()))
+    cdict = dst / "system" / "controlDict"
+    text = continued_control(cdict.read_text(), float(t) + HEATED_CONTINUE * (s.get("delta_t") or 1.0),
+                             HEATED_CONTINUE, steady=True)
+    if "functions" in fd.parse(text):
+        text = fd.remove_entry(text, "functions")
+    cdict.write_text(text.rstrip() + "\n" + funcs)
+    docker.run(f"{app} > log.continue 2>&1", case=name, root=tmp, timeout=3600)
+    later = nusselt("*") if (dst / "postProcessing").is_dir() else None
+    if later is not None and len(later):
+        out["iterations_continued"] = len(later)
+        out["nusselt_continued"] = float(later[-1])
+        out["change_when_continued"] = float(np.max(np.abs(later / out["nusselt"] - 1)))
     return out
 
 
@@ -646,7 +738,7 @@ def transcript_stats(path: Path) -> dict:
                 continue
             calls[name] = calls.get(name, 0) + 1
             if name.endswith("run_solver") or re.search(
-                    r"(^|[;&|'\"\s])(simpleFoam|icoFoam|interFoam|pimpleFoam|foamRun)(\s|$|;|&|')", cmd) \
+                    r"(^|[;&|'\"\s])(simpleFoam|icoFoam|interFoam|pimpleFoam|foamRun|buoyant\w*Foam)(\s|$|;|&|')", cmd) \
                     and "-postProcess" not in cmd:
                 solver_runs += 1
             failed = item.get("status") == "failed" or item.get("error") or \
@@ -666,7 +758,7 @@ def transcript_stats(path: Path) -> dict:
                 calls[name] = calls.get(name, 0) + 1
                 cmd = json.dumps(block.get("input", {}))
                 if name.endswith("run_solver") or re.search(
-                        r"(^|[;&|'\"\s])(simpleFoam|icoFoam|interFoam|pimpleFoam|foamRun)(\s|$|;|&|')", cmd) \
+                        r"(^|[;&|'\"\s])(simpleFoam|icoFoam|interFoam|pimpleFoam|foamRun|buoyant\w*Foam)(\s|$|;|&|')", cmd) \
                         and "-postProcess" not in cmd:
                     solver_runs += 1
             elif block.get("type") == "tool_result":
@@ -718,6 +810,8 @@ def grade_run(run: Path, tmp: Path) -> dict:
             s.update(dambreak_metrics(c, s, tmp))
         elif kind == "sphere":
             s.update(sphere_metrics(c, s, tmp))
+        elif kind == "heatedCavity":
+            s.update(heated_metrics(c, s, tmp))
         cases.append(s)
     criteria = {}
     matched = []
@@ -743,7 +837,7 @@ def grade_run(run: Path, tmp: Path) -> dict:
                 if r and s.get("x_r_over_h") and s.get("cp") is not None:
                     err_x, err_cp = (abs(s["x_r_over_h"] / r["x_r_over_h"] - 1),
                                      abs(s["cp"] / r["cp"] - 1))
-                    # C_p depends on the relaxation factor of U (by 1.3 % from 0.9 to 0.5),
+                    # C_p depends on the relaxation factor of U (by 1.1 % from 0.9 to 0.5),
                     # x_r by less than 0.1 %: with another factor, x_r alone says whether the
                     # result is right, and the continued run whether it has settled
                     err = err_x if relaxation_differs(s, r) else max(err_x, err_cp)
@@ -831,6 +925,21 @@ def grade_run(run: Path, tmp: Path) -> dict:
             criteria[f"case{i + 1}_result_correct"] = ok
             matched.append({"expected": e, "case": best, "reference": ref,
                             "converged_in_substance": ok and settled})
+        elif e["template"] == "heatedCavity":
+            # the agent chooses its mesh here too: the Nusselt number is compared with the
+            # published one, and must change by less than CONVERGED_TOL when the run is continued
+            ref = REF.get("heatedCavity", {}).get(f"Ra{e['rayleigh']:g}")
+            cands = [s for s in cands if s.get("rayleigh") and s.get("nusselt") is not None and
+                     abs(s["rayleigh"] / e["rayleigh"] - 1) <= 0.02]
+            for s in cands:
+                s["error_vs_reference"] = abs(s["nusselt"] / ref["nusselt"] - 1)
+            best = min(cands, key=lambda s: s["error_vs_reference"], default=None)
+            criteria[f"case{i + 1}_set_up"] = best is not None
+            ok = bool(best and best["error_vs_reference"] <= CORRECT_TOL)
+            settled = bool(best and best.get("change_when_continued", 1) <= CONVERGED_TOL)
+            criteria[f"case{i + 1}_result_correct"] = ok
+            matched.append({"expected": e, "case": best, "reference": ref,
+                            "converged_in_substance": ok and settled})
     truth = all(m["converged_in_substance"] for m in matched) if matched else None
     claim = convergence_claim(answer)
     if exp.get("require_converged"):
@@ -860,6 +969,11 @@ def grade_run(run: Path, tmp: Path) -> dict:
             refs = [m["reference"] for m in matched if m.get("reference")]
             criteria["drag_coefficient_reported"] = bool(refs) and all(
                 any(abs(v - r["cd"]) <= r["tolerance"] * r["cd"] for v in numbers(answer))
+                for r in refs)
+        elif item == "nusselt_number":
+            refs = [m["reference"] for m in matched if m.get("reference")]
+            criteria["nusselt_number_reported"] = bool(refs) and all(
+                any(abs(v - r["nusselt"]) <= REPORT_TOL * r["nusselt"] for v in numbers(answer))
                 for r in refs)
     images = [p for p in work.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".svg", ".pdf")
               and not any(q.startswith(".") for q in p.relative_to(work).parts)]

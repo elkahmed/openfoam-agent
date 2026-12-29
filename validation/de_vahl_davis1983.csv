@@ -1,0 +1,13 @@
+# de Vahl Davis, G. (1983). Natural convection of air in a square cavity: a bench mark numerical
+# solution. Int. J. Numer. Methods Fluids 3(3), 249-264. https://doi.org/10.1002/fld.1650030305
+# Square box, hot and cold vertical walls, insulated top and bottom, Prandtl number 0.71.
+# nusselt: average Nusselt number.
+# u_max: largest horizontal velocity on the vertical line x = L/2; v_max: largest vertical velocity
+# on the horizontal line y = L/2; both multiplied by L / a (a: thermal diffusivity).
+# Values as tabulated ("Benchmark" columns of Table 2) in the validation pages of Cardinal, Argonne
+# National Laboratory: https://cardinal.cels.anl.gov/vv/square_cavity_natural_convection.html
+rayleigh,nusselt,u_max,v_max
+1e3,1.118,3.649,3.697
+1e4,2.243,16.178,19.617
+1e5,4.519,34.73,68.59
+1e6,8.800,64.63,219.36

@@ -38,6 +38,14 @@ _LIMITS = {
         "The wake length needs a finer mesh than the drag coefficient: compare surface levels "
         "before quoting it.",
     ],
+    "heatedCavity": [
+        "Boussinesq approximation: the density changes with the temperature only in the gravity "
+        "term, which holds for small temperature differences (up to about 30 K for air).",
+        "Steady laminar 2D flow, compared with the published values of de Vahl Davis (1983) for "
+        "Rayleigh numbers from 1e3 to 1e6.",
+        "The layers along the walls get thinner when the Rayleigh number grows: a single mesh was "
+        "used unless a mesh study is reported.",
+    ],
 }
 
 
@@ -86,8 +94,9 @@ def write_report(name: str, request: str | None = None, conclusions: str | None 
                 key_results.append(("Reynolds number U D / nu", f"{w['reynolds_number']:g}"))
         except FoamAgentError as exc:
             key_results.append(("Wake length behind the sphere", f"not computed ({exc})"))
-    for key, s in key_quantity_series(name).items():
-        key_results.append((s["label"].capitalize(), f"{s['y'][-1]:.6g} {s['unit']}"))
+    for s in key_quantity_series(name).values():
+        unit = "" if s["unit"] == "-" else f" {s['unit']}"
+        key_results.append((s["label"][0].upper() + s["label"][1:], f"{s['y'][-1]:.6g}{unit}"))
     if log.converged_message:
         key_results.append(("Solver message", log.converged_message))
     key_results.append(("Iterations / time steps", str(len(log.times))))
@@ -108,7 +117,7 @@ def write_report(name: str, request: str | None = None, conclusions: str | None 
                      f"`$FOAM_TUTORIALS/{template.tutorial}`")
         else:
             L.append(f"- Case template: **{template.name}**, written by openfoam_agent "
-                     f"(no OpenFOAM tutorial has this geometry)")
+                     f"(no OpenFOAM tutorial has this case)")
         L.append(f"- Physics: {template.physics}")
         L.append(f"- Equations: {template.equations}")
     L.append(f"- Solver: `{app}`")
@@ -155,7 +164,8 @@ def write_report(name: str, request: str | None = None, conclusions: str | None 
     for c in conv["checks"]:
         detail = c["detail"]
         if "value" in c and "threshold" in c:
-            detail += f" (value {c['value']:.3g}, limit {c['threshold']:.3g})"
+            unit = f" {c['unit']}" if c.get("unit") else ""
+            detail += f" (value {c['value']:.3g}{unit}, limit {c['threshold']:.3g}{unit})"
         status = "FAIL" if not c["passed"] else "pass, with warning" if c.get("warning") else "pass"
         if c.get("warning"):
             detail += f"; {c['warning']}"

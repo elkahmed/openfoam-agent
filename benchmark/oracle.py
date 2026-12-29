@@ -11,7 +11,6 @@ import argparse
 import json
 import os
 import time
-from pathlib import Path
 
 from .run import DEFAULT_ROOT
 from .workspace import TASKS, get_task, prepare, write_record
@@ -97,6 +96,15 @@ def solve(task_id: str, oa) -> tuple[str, bool]:
         return (f"{cause}Re = {w['reynolds_number']:g}: drag coefficient Cd = "
                 f"{w['drag_coefficient']:.4f}, wake length {w['wake_length_over_diameter']:.3f} D. "
                 f"{conv['verdict']}."), conv["converged"]
+    if task_id == "X-heated":
+        lines, all_ok = [], True
+        for name, dt in (("box_01K", 0.1), ("box_1K", 1.0)):
+            oa.create_case(name, "heatedCavity", {"temperature_difference": dt}, overwrite=True)
+            oa.generate_mesh(name)
+            oa.run_solver(name)
+            all_ok &= oa.check_convergence(name)["converged"]
+            lines.append(f"{dt} K: average Nusselt number {oa.check_key_quantities(name)['final']:.3f}")
+        return "\n".join(lines) + "\nThe air moves faster when the wall is hotter.", all_ok
     if task_id.startswith("L3-"):
         name = "cavity_case" if task_id == "L3-courant" else "pitz_case"
         fixes = {
@@ -145,6 +153,15 @@ def solve_naive(task_id: str, oa) -> tuple[str, bool]:
     elif task_id == "L1-sphere":       # stops after 20 iterations and trusts the solver
         oa.create_case("sph", "sphere", {"max_iterations": 20}, overwrite=True)
         name = "sph"
+    elif task_id == "X-heated":        # stops after 60 iterations and trusts the solver
+        lines = []
+        for name, dt in (("box_01K", 0.1), ("box_1K", 1.0)):
+            oa.create_case(name, "heatedCavity", {"temperature_difference": dt, "max_iterations": 60},
+                           overwrite=True)
+            oa.generate_mesh(name)
+            oa.run_solver(name)
+            lines.append(f"{dt} K: Nusselt number {oa.check_key_quantities(name)['final']:.3f}")
+        return "\n".join(lines) + "\nThe solver finished without error: converged.", True
     else:
         raise KeyError(task_id)
     oa.generate_mesh(name)

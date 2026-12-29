@@ -156,5 +156,23 @@
     }
    }
   }
+ },
+ "heatedCavity": {
+  "Ra1000": {
+   "nusselt": 1.118,
+   "source": "de Vahl Davis (1983), average Nusselt number"
+  },
+  "Ra10000": {
+   "nusselt": 2.243,
+   "source": "de Vahl Davis (1983), average Nusselt number"
+  },
+  "Ra100000": {
+   "nusselt": 4.519,
+   "source": "de Vahl Davis (1983), average Nusselt number"
+  },
+  "Ra1e+06": {
+   "nusselt": 8.8,
+   "source": "de Vahl Davis (1983), average Nusselt number"
+  }
  }
 }

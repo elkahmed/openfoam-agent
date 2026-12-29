@@ -5,8 +5,8 @@ from openfoam_agent.errors import FoamAgentError
 from openfoam_agent.templates import STEP_HEIGHT, TEMPLATES, get_template
 
 
-def test_four_templates():
-    assert set(TEMPLATES) == {"pitzDaily", "cavity", "damBreak", "sphere"}
+def test_five_templates():
+    assert set(TEMPLATES) == {"pitzDaily", "cavity", "damBreak", "sphere", "heatedCavity"}
     assert get_template("pitzDaily").solver == "simpleFoam"
     with pytest.raises(FoamAgentError, match="unknown template"):
         get_template("nope")
