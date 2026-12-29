@@ -155,8 +155,7 @@ docs/             detailed documentation
 `make studies` runs the 32 simulations of the CFD studies again (about an hour), and
 `make figures` redraws the figures and tables from the data in `results/studies` (the images of
 the flow fields also need the folders that `make studies` writes). Package versions are pinned
-in `requirements.txt`. In our git repository, the tags `experiments-haiku` and `experiments-final`
-mark the code used for the two experiments.
+in `requirements.txt`.
 
 ## Limits
 

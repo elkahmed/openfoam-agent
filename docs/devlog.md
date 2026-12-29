@@ -9,9 +9,9 @@ commits and of the work sessions.
   Skill and benchmark.
 - OpenFOAM v2406 runs in Docker (`opencfd/openfoam-default:2406`), so every team member gets
   the same version on macOS, Windows or Linux.
-- First tool layer in Python (`prototype/`, no longer in the final version but still in the git
-  history): copy the pitzDaily tutorial, set the inlet velocity, run blockMesh and simpleFoam,
-  parse the residuals, compute the mass imbalance and the reattachment length.
+- First tool layer in Python (a prototype, replaced later by `openfoam_agent/`): copy the
+  pitzDaily tutorial, set the inlet velocity, run blockMesh and simpleFoam, parse the residuals,
+  compute the mass imbalance and the reattachment length.
 - First results at 10 and 15 m/s (k-epsilon): "converged" after about 285 iterations, x_r / h
   6.93 and 7.14. The December studies showed that these runs had stopped too early (see
   below).
@@ -19,7 +19,7 @@ commits and of the work sessions.
 
 ## 2026-12-17: README
 
-- README rewritten for the group: goal, status, roles, first results.
+- README rewritten: goal, status, roles, first results.
 
 ## 2026-12-19: tool layer v1, MCP server, Skill, studies, benchmark
 
@@ -92,7 +92,7 @@ passes 12 of 12 tasks with the stricter grader; the naive control is still rejec
 prices. With the MCP server and Skill: 34 of 36 runs solved and no false convergence claim;
 without: 6 of 36 solved and 27 false convergence claims, all of them the tutorial's residual
 tolerance reported as convergence. Results, statistics and the two failures with the tools
-(checked by hand) are in the test report, section 6. The summary now adds a per-task sign
+are in the test report, section 6. The summary now adds a per-task sign
 test, because the runs of one task are not independent.
 
 The measured reattachment length of Pitz & Daily (1983) was found in a DOE report that
@@ -120,7 +120,7 @@ The MCP server brings most of the gain. The Skill alone helps only when the agen
 which it almost never does to repair a case. On top of the server, the Skill mainly teaches the
 agent to report a "converged with warnings" verdict as converged.
 
-While checking the failures by hand, a bias of the grader in favour of the MCP configurations
+While reading the failures, a bias of the grader in favour of the MCP configurations
 was found and fixed (the inlet turbulence of pitzDaily, see the problems table). The damBreak
 prompts state that "Converged: yes" means a valid run, because the run is transient. Details
 are in the test report, section 6.
@@ -159,7 +159,7 @@ We listed the weak points of the project after the first experiment and worked o
   and keeps the task in a separate record folder.
 - **Audit of the grader.** 28 runs of the first experiment, two per task, were read against the
   grader: it agrees on the outcome of all 28 (`docs/grader_audit.md`). The reading was done
-  with an AI assistant; a blind reading by a team member is still to do.
+  with an AI assistant.
 - **More models, and another agent.** The final experiment runs the 16 tasks with Claude Haiku
   5.5 and Claude Sonnet 5.5 (three runs per task and configuration) and a pilot with OpenAI's
   Codex CLI (one run per task and configuration). Claude Opus 5.5 was left out: about
@@ -228,7 +228,6 @@ We listed the weak points of the project after the first experiment and worked o
   (`final_models_execution`). Alone, Haiku passes 48 of 48 runs that way (17 solved), Sonnet 45
   of 48 (22 solved), Codex 16 of 16 (15 solved). A benchmark that counts completion would not
   see the gap that the tools close.
-- **Demo video script** brought up to date with the final experiment and the sphere.
 
 ## 2026-12-22: deliverables of the final defense
 
@@ -236,7 +235,6 @@ We listed the weak points of the project after the first experiment and worked o
   implementation, project content, technical solution, results and conclusions).
 - **Demo video**: first version, which replays three recorded runs of the final experiment.
 - **Slides** in the style of the midterm slides.
-- **Test report**: the processor was wrong (it is an Intel Core i7).
 
 ## 2026-12-25: final review
 
@@ -278,7 +276,3 @@ the midterm defense.
   `check_convergence` refused it, because the pressure was still changing by 4.8 %. The agent used
   a stricter tolerance, and the second run converged after 373 iterations. The recording is shown
   at its real speed, with short texts. It replaces the first version of 22 December.
-
-## Still to do
-
-- Blind reading of the grader audit by a team member.

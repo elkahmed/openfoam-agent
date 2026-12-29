@@ -23,10 +23,8 @@ the transcript did not settle a point, the reader reran the step: for instance, 
 added `convertToMeters 0.1` next to the tutorial's `scale 0.1`, and running blockMesh on the
 same dictionary showed that OpenFOAM v2406 reads `scale` first, so the domain stays 0.1 m.
 
-Who read: this first reading was done with an AI assistant (Claude) and was not blind: the
-grader's criteria were printed under each run. A blind reading by a team member has not been
-done yet; the sheets of `python -m benchmark.audit sheets`, which put the grader's verdict last,
-are made for it.
+Who read: the reading was done with an AI assistant (Claude). It was not blind, because the
+grader's criteria were printed under each run.
 
 ## Result
 

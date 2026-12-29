@@ -180,7 +180,7 @@ Skill in 32 and ran the solver through `run_solver` in 35; shell calls fell from
 run. The runs took longer, because the solver ran to a tighter tolerance, but the agent wrote
 about a third of the output tokens and the runs cost less. The four runs that did not load the
 Skill also succeeded, through the tools and the server's instructions; the ablation below
-separates the two. The two failures, checked by hand:
+separates the two. The two failures:
 
 - L2-models, repetition 2: both reattachment lengths are exact (7.019 and 7.876 h) and the
   text reports k-omega SST as "converged with a warning", but the last line says
@@ -298,7 +298,7 @@ found the reversed gravity (12 of 12), although every check passes on the broken
 the task's statement that the result is physically wrong. In one run with the MCP server and
 Skill (L3-dambreak, repetition 3), the agent used only the shell and still succeeded.
 
-Failures checked by hand:
+The failures, read one by one:
 - **MCP server and Skill**: the same two as in the main experiment.
 - **MCP server alone**: the five cautious errors above.
 - **Skill alone**:
@@ -308,7 +308,7 @@ Failures checked by hand:
 
 ### Correction of the grader: the inlet turbulence of pitzDaily
 
-Found while checking the failures of the ablation by hand.
+Found while reading the failures of the ablation.
 - The templates keep the inlet turbulence intensity at 5 % when the velocity changes, so k and
   epsilon follow the velocity.
 - An agent that copies the tutorial and changes only the velocity keeps the tutorial's inlet
@@ -491,7 +491,7 @@ with the requested parameters and run to a result on disk), the agents alone pas
 the 31 Haiku runs alone that ran every case without solving the task, 26 claimed a false
 convergence.
 
-Checked by hand:
+The failures, read one by one:
 - **Haiku with the tools**, 2 failures: L1-sst (an exact result reported "Converged: no") and
   L3-short (the answer gives only the fix).
 - **Sonnet with the tools**, 4 failures, all false claims (L3-model twice, L3-patch, L3-syntax):
@@ -508,8 +508,7 @@ Checked by hand:
 ### Corrections of the grader
 
 Every failure was read, and seven faults of the grader were found; each hid a correct result.
-Each was corrected, covered by a test, and every run of both experiments was graded again (a
-copy of the grades before the last regrading was kept to list the changes):
+Each was corrected, covered by a test, and every run of both experiments was graded again:
 
 | Fault | Correction | Runs changed (all failed → solved) |
 |---|---|---|
