@@ -3,7 +3,7 @@
 What was done, what went wrong and how it was fixed, in order. Dates are those of the
 commits and of the work sessions.
 
-## 2026-11-04: prototype and midterm defense
+## 2026-11-04: prototype and midterm slides
 
 - Project brief read; track B chosen: an existing agent (Claude Code) plus our own MCP server,
   Skill and benchmark.
@@ -15,7 +15,7 @@ commits and of the work sessions.
 - First results at 10 and 15 m/s (k-epsilon): "converged" after about 285 iterations, x_r / h
   6.93 and 7.14. The December studies showed that these runs had stopped too early (see
   below).
-- Midterm defense slides.
+- Slides of the midterm defense (5 November).
 
 ## 2026-12-17: README
 
