@@ -22,6 +22,8 @@ def runs_root() -> Path:
 # --- Acceptance thresholds of the automatic checks (see SKILL.md) -------------
 #: |inflow - outflow| / inflow, in percent.
 MASS_IMBALANCE_MAX_PCT = 0.1
+#: heated cavity: |heat in - heat out| / heat in, in percent.
+HEAT_IMBALANCE_MAX_PCT = 0.1
 #: A key quantity is "stable" when it moves less than this (relative) over the
 #: last part of the run.
 KEY_QUANTITY_REL_TOL = 0.01

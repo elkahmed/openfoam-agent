@@ -61,8 +61,9 @@ def tool(fn):
 
 @tool
 def list_templates() -> dict:
-    """List the case templates (pitzDaily, cavity, damBreak, sphere) with their solver, physics,
-    and the parameters that configure_case accepts (units, defaults, allowed ranges)."""
+    """List the case templates (pitzDaily, cavity, damBreak, sphere, heatedCavity) with their
+    solver, physics, and the parameters that configure_case accepts (units, defaults, allowed
+    ranges)."""
     return case.list_templates()
 
 
@@ -173,16 +174,17 @@ def check_mass_balance(name: str) -> dict:
 @tool
 def check_key_quantities(name: str) -> dict:
     """Whether the monitored key quantity (pitzDaily: inlet-outlet pressure difference; cavity:
-    velocity at the centre; sphere: drag coefficient) still changes at the end of the run."""
+    velocity at the centre; sphere: drag coefficient; heatedCavity: average Nusselt number of the
+    hot wall) still changes at the end of the run."""
     return checks.check_key_quantities(name)
 
 
 @tool
 def check_convergence(name: str) -> dict:
     """Overall verdict before any report: solver finished cleanly, residuals, mass
-    conservation, key quantity stable (and Courant number for transient runs). Each failed
-    check comes with advice on what to change. Physical settings that differ from the template
-    (plausibility) are reported as warnings."""
+    conservation, key quantity stable (and Courant number for transient runs, heat conservation
+    for heatedCavity). Each failed check comes with advice on what to change. Physical settings
+    that differ from the template (plausibility) are reported as warnings."""
     return checks.check_convergence(name)
 
 

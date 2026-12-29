@@ -1,0 +1,11 @@
+FoamFile { version 2.0; format ascii; class volScalarField; object p_rgh; }
+
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{
+    hotWall        { type fixedFluxPressure; rho rhok; value uniform 0; }
+    coldWall       { type fixedFluxPressure; rho rhok; value uniform 0; }
+    insulatedWalls { type fixedFluxPressure; rho rhok; value uniform 0; }
+    frontAndBack   { type empty; }
+}

@@ -99,10 +99,10 @@ def test_unknown_template_and_unreadable_files_do_not_fail(tmp_path):
     assert physics.plausibility(case) == {"warnings": [], "checked": []}
 
 
-@pytest.mark.parametrize("name", ["pitzDaily", "cavity", "damBreak"])
+@pytest.mark.parametrize("name", ["pitzDaily", "cavity", "damBreak", "sphere", "heatedCavity"])
 def test_the_ready_to_run_cases_get_no_warning(runs, name):
-    """cases/ holds the three cases as the tools create them: no setting differs, and no problem
-    is reported before the mesh exists (blockMesh makes the patch defaultFaces of damBreak)."""
+    """cases/ holds the cases as the tools create them: no setting differs, and no problem is
+    reported before the mesh exists (blockMesh makes the patch defaultFaces of damBreak)."""
     import shutil
     from pathlib import Path
     case = runs / name

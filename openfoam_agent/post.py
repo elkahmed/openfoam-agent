@@ -15,7 +15,7 @@ from . import plotting as pl
 from .case import case_dir, _time_dirs
 from .checks import key_quantity_series, solver_log
 from .errors import FoamAgentError
-from .templates import SPHERE_DIAMETER, STEP_HEIGHT, load_meta
+from .templates import HEATED_SIZE, SPHERE_DIAMETER, STEP_HEIGHT, load_meta
 
 plt = pl.plt
 
@@ -302,7 +302,7 @@ def plot_key_quantities(name: str, path_stem) -> list[str]:
     series = key_quantity_series(name)
     if not series:
         return []
-    keys = [k for k in series if k != "mass_imbalance_pct"] or list(series)
+    keys = [k for k in series if not k.endswith("_imbalance_pct")] or list(series)
     s = series[keys[0]]
     fig, ax = plt.subplots(figsize=(6.4, 2.8))
     ax.plot(s["x"], s["y"], color=pl.SERIES[0])
@@ -391,6 +391,32 @@ def plot_cavity(name: str, out_dir: Path) -> list[str]:
     return pl.save(fig, out_dir / "velocity_field")
 
 
+def plot_heated_cavity(name: str, out_dir: Path) -> list[str]:
+    """Temperature and streamlines in the heated cavity (hot wall on the left)."""
+    path = case_dir(name)
+    data = read_fields(name, ("U", "T"))
+    ux, uy, xs = cavity_grid(data["C"], data["U"], HEATED_SIZE)
+    hot, cold = (fd.parse_uniform(fd.get(fd.parse((path / "0/T").read_text()),
+                                         f"boundaryField/{p}/value"))
+                 for p in ("hotWall", "coldWall"))
+    tri = mtri.Triangulation(data["C"][:, 0], data["C"][:, 1])
+    fig, ax = plt.subplots(figsize=(3.9, 3.2))
+    ax.grid(False)
+    m = ax.tricontourf(tri, data["T"] - (hot + cold) / 2, cmap=pl.DIVERGING,
+                       levels=np.linspace(-(hot - cold) / 2, (hot - cold) / 2, 21))
+    ax.streamplot(xs, xs, ux, uy, color=pl.INK, linewidth=0.5, density=0.9, arrowsize=0.6)
+    ax.set_aspect("equal")
+    ax.set_xlim(0, HEATED_SIZE)
+    ax.set_ylim(0, HEATED_SIZE)
+    ax.set_xlabel("x (m)")
+    ax.set_ylabel("y (m)")
+    cb = fig.colorbar(m, ax=ax, pad=0.02, fraction=0.05, ticks=mticker.MaxNLocator(5))
+    cb.set_label(f"T - {(hot + cold) / 2:g} (K)", color=pl.INK2)
+    cb.outline.set_visible(False)
+    ax.set_title("Temperature and streamlines", loc="left")
+    return pl.save(fig, out_dir / "temperature_field")
+
+
 def plot_dambreak(name: str, out_dir: Path) -> list[str]:
     data = read_fields(name, ("alpha.water",))
     C, a = data["C"], data["alpha.water"]
@@ -424,7 +450,7 @@ def export_results(name: str, formats=("png", "csv")) -> dict:
         raise FoamAgentError(f"unknown format(s) {sorted(unknown)}: use png, csv, vtk")
     files: list[str] = []
     if "csv" in formats:
-        names = [f for f in ("U", "p", "k", "epsilon", "omega", "nut", "alpha.water", "p_rgh")]
+        names = [f for f in ("U", "p", "k", "epsilon", "omega", "nut", "alpha.water", "p_rgh", "T")]
         data = read_fields(name, names)
         cols, header = [data["C"][:, 0], data["C"][:, 1]], ["x", "y"]
         for f in names:
@@ -471,6 +497,8 @@ def export_results(name: str, formats=("png", "csv")) -> dict:
             files += plot_dambreak(name, out_dir)
         elif template == "sphere":
             files += plot_sphere(name, out_dir)
+        elif template == "heatedCavity":
+            files += plot_heated_cavity(name, out_dir)
     if "vtk" in formats:
         proc = docker.run("foamToVTK -latestTime > log.foamToVTK 2>&1; echo RC $?", case=name)
         if "RC 0" not in proc.stdout:

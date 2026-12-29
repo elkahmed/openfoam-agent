@@ -1,0 +1,41 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Monitors added by openfoam_agent. They are written at every iteration or
+  time step and read by the automatic checks (key quantities, mass balance).
+\*---------------------------------------------------------------------------*/
+gradT
+{
+    type            grad;
+    libs            (fieldFunctionObjects);
+    field           T;
+    result          gradT;
+    log             false;
+    executeControl  timeStep;
+    executeInterval 1;
+    writeControl    none;
+}
+hotWallGradT
+{
+    type            surfaceFieldValue;
+    libs            (fieldFunctionObjects);
+    regionType      patch;
+    name            hotWall;
+    operation       areaNormalAverage;
+    fields          (gradT);
+    writeFields     false;
+    log             false;
+    writeControl    timeStep;
+    writeInterval   1;
+}
+coldWallGradT
+{
+    type            surfaceFieldValue;
+    libs            (fieldFunctionObjects);
+    regionType      patch;
+    name            coldWall;
+    operation       areaNormalAverage;
+    fields          (gradT);
+    writeFields     false;
+    log             false;
+    writeControl    timeStep;
+    writeInterval   1;
+}
