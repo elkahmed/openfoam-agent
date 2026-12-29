@@ -26,7 +26,7 @@ os.environ.setdefault("OPENFOAM_AGENT_RUNS", str(ROOT / "runs" / "studies"))
 import openfoam_agent as oa  # noqa: E402
 from openfoam_agent import case as case_mod  # noqa: E402
 from openfoam_agent import checks, post  # noqa: E402
-from openfoam_agent.templates import STEP_HEIGHT  # noqa: E402
+from openfoam_agent.templates import HEATED_PR, HEATED_SIZE, HEATED_T0, STEP_HEIGHT  # noqa: E402
 
 OUT = ROOT / "results" / "studies"
 DATA = OUT / "data"
@@ -72,6 +72,12 @@ STUDIES = {
     "sphere_mesh": [(f"sphere_Re100_L{lv}", "sphere", {"surface_level": lv}) for lv in (2, 3, 4, 5)],
     "sphere_re": [(f"sphere_Re{re:g}_L5", "sphere", {"surface_level": 5, "nu": 1 / re})
                   for re in (20, 50, 100, 150, 200)],
+    # heated cavity: mesh study at Ra = 1e5 (1 K), then the Rayleigh number on the finest mesh
+    "heated_mesh": [(f"heated_Ra1e5_N{n}", "heatedCavity",
+                     {"temperature_difference": 1.0, "mesh_cells": n}) for n in (20, 40, 80, 160)],
+    "heated_ra": [(f"heated_Ra{ra}_N160", "heatedCavity",
+                   {"temperature_difference": dt, "mesh_cells": 160})
+                  for ra, dt in (("1e3", 0.01), ("1e4", 0.1), ("1e5", 1.0), ("1e6", 10.0))],
 }
 
 
@@ -210,6 +216,56 @@ def _sphere_outputs(name: str, rec: dict) -> None:
     rec["iterations"] = len(log.times)
 
 
+def heated_reference() -> dict[str, np.ndarray]:
+    """de Vahl Davis (1983): rayleigh, nusselt, u_max, v_max."""
+    with open(ROOT / "validation" / "de_vahl_davis1983.csv") as f:
+        rows = list(csv.reader(line for line in f if not line.startswith("#")))
+    values = np.array(rows[1:], dtype=float)
+    return {h: values[:, i] for i, h in enumerate(rows[0])}
+
+
+def _peak(x: np.ndarray, y: np.ndarray) -> float:
+    """Largest value of y(x) between the points: top of the parabola through the three highest."""
+    i = int(np.clip(np.argmax(y), 1, len(y) - 2))
+    a, b, c = np.polyfit(x[i - 1:i + 2] - x[i], y[i - 1:i + 2], 2)
+    return float(c - b ** 2 / (4 * a))
+
+
+def _heated_outputs(name: str, rec: dict) -> None:
+    derived = oa.inspect_case(name)["parameters"]
+    ra, nu = derived["derived"]["rayleigh_number"], derived["values"]["nu"]
+    series = checks.key_quantity_series(name)
+    s = series["nusselt_number"]
+    rec.update(rayleigh_number=ra, nusselt_number=float(s["y"][-1]),
+               heat_imbalance_pct=float(series["heat_imbalance_pct"]["y"][-1]))
+    _save_csv(DATA / f"{name}_nusselt.csv", ["iteration", "nusselt"], [s["x"], s["y"]])
+    data = post.read_fields(name, ("U", "T"))
+    ux, uy, x = post.cavity_grid(data["C"], data["U"], HEATED_SIZE)
+    t, _, _ = post.cavity_grid(data["C"], np.column_stack([data["T"], data["T"]]), HEATED_SIZE)
+    # velocities on the two centre lines, in units of a / L (a: thermal diffusivity)
+    scale = HEATED_SIZE / (nu / HEATED_PR)
+    mid = HEATED_SIZE / 2
+    rec["u_max"] = _peak(x, np.array([np.interp(mid, x, row) for row in ux])) * scale
+    rec["v_max"] = _peak(x, np.array([np.interp(mid, x, col) for col in uy.T])) * scale
+    ref = heated_reference()
+    i = int(np.argmin(np.abs(np.log(ref["rayleigh"] / ra))))
+    for key in ("nusselt", "u_max", "v_max"):
+        value = rec["nusselt_number" if key == "nusselt" else key]
+        rec[f"{key}_reference"] = float(ref[key][i])
+        rec[f"{key}_error"] = value / float(ref[key][i]) - 1
+    # fields for the figure, averaged over 2 x 2 cells when the mesh has more than 80 x 80
+    n = len(x)
+    b = max(1, n // 80)
+    t, ux, uy = (f.reshape(n // b, b, n // b, b).mean(axis=(1, 3)) for f in (t, ux, uy))
+    x = x.reshape(-1, b).mean(axis=1)
+    X, Y = np.meshgrid(x, x)
+    _save_csv(DATA / f"{name}_fields.csv", ["x", "y", "T", "Ux", "Uy"],
+              [X.ravel(), Y.ravel(), t.ravel() - HEATED_T0, ux.ravel(), uy.ravel()])
+    _, log = checks.solver_log(name)
+    rec["execution_time_s"] = log.execution_time_s
+    rec["iterations"] = len(log.times)
+
+
 def _finished_run(name: str) -> dict | None:
     """Solver results of an existing case that ran to the end, or None."""
     try:
@@ -257,6 +313,8 @@ def run_case(name: str, template: str, params: dict, recheck: bool = False) -> d
             _dambreak_snapshots(name, rec)
         elif template == "sphere":
             _sphere_outputs(name, rec)
+        elif template == "heatedCavity":
+            _heated_outputs(name, rec)
     except Exception as exc:  # keep the other cases running
         rec["error"] = f"{type(exc).__name__}: {exc}"
     finally:
