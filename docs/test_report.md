@@ -255,13 +255,16 @@ are as strong as 9 tasks allow ([ablation table](../results/tables/experiment_ab
 **The MCP server brings most of the gain.** Alone, it solves 37 of 42 runs and removes every
 false convergence claim. The agent called `check_convergence` in all 42 runs and followed the
 advice of the failed checks: on the 5 m/s case of the sweep it lowered the relaxation factors
-to 0.7, as the check advises, without the Skill. Its 5 failures are all cautious errors.
-- The agent read a CONVERGED WITH WARNINGS verdict as not converged: residuals flat above the
-  tolerance while the solution no longer changes, on the 5 m/s case of the sweep and on
-  k-omega SST.
-- It answered "Converged: no", although its results were within 0.5 % of the converged
-  references.
-- On L2-models, two of these runs also left out the requested plot.
+to 0.7, as the check advises, without the Skill. It failed 5 times:
+- 4 cautious errors (L2-sweep three times, L2-models once). The agent read a CONVERGED WITH
+  WARNINGS verdict as not converged: residuals flat above the tolerance while the solution no
+  longer changes, on the 5 m/s case of the sweep and on k-omega SST. It answered
+  "Converged: no", although its results were within 0.5 % of the converged references.
+- 1 honest "Converged: no" (L2-models, repetition 2). The third run of k-omega SST met the
+  residual tolerance, but the pressure difference was still changing by 4.5 %.
+  `check_convergence` refused it, and the agent did not use the result.
+
+The two L2-models runs also left out the requested plot.
 
 **The Skill alone helps less.** The agent loaded it in 18 of 42 runs: 16 of the 21 runs of
 levels 1 and 2, but only 2 of the 21 runs of level 3 (both on L3-short). Two reasons are
@@ -302,7 +305,7 @@ Skill (L3-dambreak, repetition 3), the agent used only the shell and still succe
 
 The failures, read one by one:
 - **MCP server and Skill**: the same two as in the main experiment.
-- **MCP server alone**: the five cautious errors above.
+- **MCP server alone**: the 4 cautious errors and the honest "Converged: no" above.
 - **Skill alone**:
   - 16 false convergence claims: 12 on the repair tasks, 2 on L1-sst, 2 on L2-sweep;
   - 3 cautious errors: L1-dambreak twice, L2-mesh once;
