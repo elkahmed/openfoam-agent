@@ -13,6 +13,9 @@ From this request, the agent prepares the case, generates the mesh, runs OpenFOA
 checks that the result is converged, repairs the case when something fails, and writes a short
 report with figures.
 
+The [demo video](Demo_Video.mp4) (5 minutes) shows a normal run, a change of parameter and the
+repair of a broken case.
+
 We follow Track B of the [project brief](docs/OpenFOAM_Agent_English.pdf): we start from an
 existing agent, Claude Code, and add what it lacks for CFD.
 
