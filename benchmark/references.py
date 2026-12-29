@@ -15,6 +15,8 @@ grader does (alpha.water times the cell volumes).
 Sphere: the agent chooses its own 3D mesh, so the reference is the standard drag curve
 (Clift, Grace & Weber 1978) with a 5 % tolerance; the mesh study (results/studies/sphere_mesh)
 shows that the template's meshes fall within it.
+Heated cavity (benchmark/extra_tasks.json): the published Nusselt numbers of de Vahl Davis (1983),
+for the same reason.
 
     python -m benchmark.references --only sphere     # update one entry, keep the others
 """
@@ -101,17 +103,29 @@ def sphere_reference() -> dict:
                               "converged": r.get("converged")} for r in study}}}
 
 
+def heated_reference() -> dict:
+    lines = [ln for ln in (ROOT / "validation" / "de_vahl_davis1983.csv").read_text().splitlines()
+             if ln and not ln.startswith("#")]
+    rows = [dict(zip(lines[0].split(","), ln.split(","))) for ln in lines[1:]]
+    return {f"Ra{float(r['rayleigh']):g}": {
+        "nusselt": float(r["nusselt"]), "source": "de Vahl Davis (1983), average Nusselt number"}
+        for r in rows}
+
+
+SINGLE = {"sphere": sphere_reference, "heatedCavity": heated_reference}
+
+
 def main(argv=None) -> None:
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", choices=["sphere"], help="recompute this entry only")
+    ap.add_argument("--only", choices=list(SINGLE), help="recompute this entry only")
     args = ap.parse_args(argv)
     out = ROOT / "benchmark" / "references.json"
-    if args.only == "sphere":
+    if args.only:
         ref = json.loads(out.read_text())
-        ref["sphere"] = sphere_reference()
+        ref[args.only] = SINGLE[args.only]()
         out.write_text(json.dumps(ref, indent=1))
-        print(json.dumps(ref["sphere"], indent=1))
+        print(json.dumps(ref[args.only], indent=1))
         return
     ref: dict = {"pitzDaily": {}, "cavity": {}, "source": "results/studies (converged runs)"}
     for study in ("velocity", "relaxation", "models", "mesh"):
@@ -148,7 +162,8 @@ def main(argv=None) -> None:
         "water_final_m3": m["water_final_m3"], "max_courant": db.get("max_courant"),
         "water_left_domain_m3": db.get("water_left_domain_m3"),
         "note": "tutorial settings (maxCo 1); the volumes are alpha.water times the cell volumes"}}
-    ref["sphere"] = sphere_reference()
+    for key, function in SINGLE.items():
+        ref[key] = function()
     out.write_text(json.dumps(ref, indent=1))
     print(json.dumps(ref, indent=1))
 

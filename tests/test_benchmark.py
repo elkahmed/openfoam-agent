@@ -8,8 +8,9 @@ import pytest
 from benchmark.grade import inlet_turbulence, sci_numbers
 from benchmark.summarize import compare, fisher_exact, sign_test
 from benchmark.run import record_for, workspace_for
-from benchmark.workspace import ROOT, TASKS, get_task, prepare, write_record
+from benchmark.workspace import EXTRA_TASKS, ROOT, TASKS, get_task, prepare, write_record
 from openfoam_agent import case as case_mod
+from openfoam_agent.server import list_templates
 
 
 @pytest.mark.parametrize("condition, server, skill", [
@@ -26,7 +27,8 @@ def test_configurations_differ_only_by_the_server_and_the_skill(tmp_path, condit
 
 def test_the_agent_cannot_read_the_task_definition(tmp_path, monkeypatch):
     """The task's fault and expected answer stay in the record folder, apart from the agent's
-    workspace, whose path does not name the task either."""
+    workspace, whose path does not name the task either. The tools name the published data, but
+    do not give their values."""
     # the ready-to-run cases take the place of the tutorials, which are in the Docker image
     shutil.copytree(ROOT / "cases", tmp_path / "cache")
     monkeypatch.setattr(case_mod, "_CACHE", tmp_path / "cache")
@@ -41,6 +43,8 @@ def test_the_agent_cannot_read_the_task_definition(tmp_path, monkeypatch):
         assert not list(ws.rglob("task.json"))
         spec = json.loads((record / "task.json").read_text())
         assert spec["workspace"] == str(ws) and spec["task"]["id"] == task["id"]
+    shown = json.dumps(list_templates())
+    assert "de Vahl Davis" in shown and not any(v in shown for v in ("2.243", "4.519", "1.087"))
 
 
 def test_water_volumes_in_scientific_notation():
@@ -102,8 +106,12 @@ def test_inlet_turbulence_reads_the_internal_field_macro(tmp_path):
 def test_sphere_tasks_and_classification(tmp_path):
     """The sphere tasks start from the template (L3: its wall made slip); the grader recognises
     a sphere case, the template's, one made by hand with snappyHexMesh or a mesh written by a
-    script."""
+    script. It also recognises the heated cavity, whose task is not one of the 16."""
     from benchmark.grade import classify
+    assert len(TASKS) == 16 and [t["id"] for t in EXTRA_TASKS] == ["X-heated"]
+    assert get_task("X-heated") not in TASKS
+    assert classify(ROOT / "cases" / "heatedCavity") == "heatedCavity"
+    assert classify(ROOT / "cases" / "damBreak") == "damBreak"
     work = prepare(get_task("L3-sphere"), "baseline", tmp_path / "w")
     u = (work / "runs" / "sphere_case" / "0" / "U").read_text()
     assert "sphere { type slip; }" in u and "noSlip" not in u

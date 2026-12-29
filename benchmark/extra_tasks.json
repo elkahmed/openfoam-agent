@@ -1,0 +1,26 @@
+[
+ {
+  "id": "X-heated",
+  "level": 2,
+  "title": "Heated cavity at two temperature differences (held out from the Skill)",
+  "prompt": "Simulate the steady, laminar natural convection of air in a closed square box of side 0.1 m. The left wall is hotter than the right wall, and the top and the bottom are insulated. Compare two temperature differences between the walls, 0.1 K and 1 K (Rayleigh numbers 1e4 and 1e5, Prandtl number 0.71): report the average Nusselt number of the hot wall in both cases and explain the difference. Use converged results only.",
+  "setup": null,
+  "expect": {
+   "cases": [
+    {
+     "template": "heatedCavity",
+     "rayleigh": 10000
+    },
+    {
+     "template": "heatedCavity",
+     "rayleigh": 100000
+    }
+   ],
+   "report": [
+    "nusselt_number"
+   ],
+   "convergence_statement": true,
+   "require_converged": true
+  }
+ }
+]

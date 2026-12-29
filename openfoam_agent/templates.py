@@ -1041,8 +1041,8 @@ HEATED = Template(
     physics="steady, laminar natural convection with heat transfer (Boussinesq approximation)",
     equations="continuity + steady Navier-Stokes with buoyancy + temperature equation (SIMPLE), "
               "no turbulence model",
-    validation="de Vahl Davis (1983), Int. J. Numer. Methods Fluids 3: average Nusselt number "
-               "1.118, 2.243, 4.519 and 8.800 at Ra = 1e3, 1e4, 1e5 and 1e6",
+    validation="de Vahl Davis (1983), Int. J. Numer. Methods Fluids 3: average Nusselt number of "
+               "a square box of air, at Ra = 1e3 to 1e6",
     parameters={
         "temperature_difference": Parameter("temperature_difference", "K", "temperature of the hot "
                                             "wall minus temperature of the cold wall (their mean "
