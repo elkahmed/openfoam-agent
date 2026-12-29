@@ -123,6 +123,29 @@ written by a script that it did not recognise. We corrected them and graded ever
 runs changed, all from failed to solved, 12 of them runs of the agents alone. The statistics,
 the failures and the corrections are in the [test report](test_report.md).
 
+## After the experiments: the heated cavity
+
+The heated cavity was added after these 392 runs, so it is not one of the 16 tasks. We then gave
+the agent one request on it: compare 0.1 K and 1 K between the walls, report the two Nusselt
+numbers and explain the difference
+([`benchmark/extra_tasks.json`](../benchmark/extra_tasks.json)).
+
+The grader recomputes the Nusselt number from the final temperature field. It must be within 2 %
+of the published value, and change by less than 0.5 % during 500 more iterations. A scripted
+solution passes, and a script that stops after 60 iterations is rejected.
+
+| Claude Code, Haiku 5.5, with our tools | Solved | Nusselt number, 0.1 K | Nusselt number, 1 K | Time | Cost |
+|---|---|---:|---:|---:|---:|
+| Run 1 | yes | 2.248 (+0.2 %) | 4.546 (+0.6 %) | 57 s | 0.010 USD |
+| Run 2 | yes | 2.248 (+0.2 %) | 4.546 (+0.6 %) | 55 s | 0.009 USD |
+| Run 3 | yes | 2.248 (+0.2 %) | 4.546 (+0.6 %) | 52 s | 0.009 USD |
+
+- The Skill does not mention this case: the agent found it with `list_templates`.
+- The three runs kept the default mesh and settings, so they give the same numbers.
+- The agent also compared its results with de Vahl Davis (1983). Our tools name this article but do
+  not give its values: the model already knew them.
+- It is a short test: one request, one model, three runs, and we did not run the agent alone.
+
 ## Run it again
 
 ```bash
@@ -131,6 +154,9 @@ make oracle                     # oracle and naive control
 make bench MODEL=haiku REPS=3   # agent runs (they use your Claude account)
 make grade MODEL=haiku
 make summary                    # tables and figures
+
+# the request on the heated cavity, then make grade
+.venv/bin/python -m benchmark.run --model haiku --conditions mcp --tasks X-heated --reps 3
 ```
 
 `make final codex grade-final summary-final` does the same for the final experiment. The

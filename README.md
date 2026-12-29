@@ -163,8 +163,9 @@ in `requirements.txt`.
 ## Limits
 
 - The five geometries are fixed. A new geometry needs a new template, as we did for the sphere.
-- The heated cavity was added after the experiments: the agents were not tested on it, and the
-  Skill does not mention it.
+- The heated cavity was added after the experiments, so it is not one of the 16 tasks. We only
+  tried one request on it, with Haiku and our tools: three runs out of three are solved
+  ([details](docs/benchmark.md#after-the-experiments-the-heated-cavity)).
 - The Skill was written with what we learned on the same cases as the benchmark, except the
   sphere.
 - An agent that runs the solver from its shell goes around our checks. Sonnet did it in 14 of

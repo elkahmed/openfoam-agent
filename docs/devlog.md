@@ -293,5 +293,7 @@ equations. damBreak and the sphere had been added since. We added a case with he
 - **A patch pattern that hid a wall.** The first version named the walls with a regular expression
   in the field files, and the check of the boundary conditions did not see them. Each wall is now
   written by its name.
-- **Not in the benchmark.** The case came after the experiments: the agents were not tested on it.
+- **Not in the benchmark.** The case came after the experiments. We only gave one request to Haiku
+  with our tools, three times: compare 0.1 K and 1 K between the walls. The three runs are solved,
+  in less than a minute each. We did not run the agent alone.
 - **Tests**: 8 more, 134 in all. The studies now have 43 simulations.

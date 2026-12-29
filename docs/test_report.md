@@ -26,7 +26,7 @@ not running (`make test-fast`: 123 tests, 3 s).
 | `test_templates.py` | 9 | the five templates; out-of-range or wrong-type values are rejected with a message; derived Reynolds number and inlet turbulence; for the sphere, the Reynolds number and the cell size at the wall |
 | `test_server.py` | 2 | MCP server through an in-process client: the 20 tools are listed with descriptions; tool errors reach the client with their message (not "Error executing tool") |
 | `test_studies_and_grader.py` | 9 | grid convergence index (recovers order 2 and the exact value on a manufactured sequence; refuses divergent sequences); the grader's reading of the final answer (convergence line, wording, reported values in h, m or mm) |
-| `test_benchmark.py` | 43 | benchmark harness: the agent's workspace holds neither the task nor its name (every level-3 task); the sphere tasks and the grader's recognition of a sphere case; the counts of refused runs and plausibility warnings from the run history and the transcript; the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`); since the final experiment: Codex's events read like Claude Code's transcripts, L3-short answers that state the short run in plain words (and not those that only give the fix), a `controlDict` written on one line continued from its latest time and written as text, the relaxation factor of U however it is written, the time folder of the last run, a sphere mesh written by a script, the solvers started in the shell, and the runs that ran every requested case (success counted by completion) |
+| `test_benchmark.py` | 43 | benchmark harness: the agent's workspace holds neither the task nor its name (every level-3 task), and the list of templates gives no published value; the sphere tasks and the grader's recognition of a sphere case and of the heated cavity, whose task is not one of the 16; the counts of refused runs and plausibility warnings from the run history and the transcript; the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`); since the final experiment: Codex's events read like Claude Code's transcripts, L3-short answers that state the short run in plain words (and not those that only give the fix), a `controlDict` written on one line continued from its latest time and written as text, the relaxation factor of U however it is written, the time folder of the last run, a sphere mesh written by a script, the solvers started in the shell, and the runs that ran every requested case (success counted by completion) |
 | `test_physics.py` | 31 | plausibility of the physical settings against the template: gravity (reversed, sideways, the Moon's magnitude, zero, small deviations accepted), inlet velocity (reversed, along the patch, zero), fluid properties (swapped densities, negative values, with or without dimensions); the role of the condition on each patch (a wall made slip, an outlet that imposes a velocity, an inlet that imposes nothing, a lid that stops); the five ready-to-run cases get no warning; the L3-dambreak fault is flagged; unreadable files and unknown templates do not fail |
 | `test_retry_limit.py` | 4 | runs counted since the case was created or its last converged verdict; the fourth run without a converged result is refused and recorded; a converged run resets the count; through the MCP client, `run_solver` has no argument to lift the limit and its description gives it; a run stopped by the time limit counts as an attempt |
 | `test_cases.py` | 2 | `cases/` matches what `create_case` writes today (Docker), and the pattern of the files that `./Allrun` writes |
@@ -531,9 +531,8 @@ oscillating run at 5 m/s.
 
 ## 10. After the final experiment: the heated cavity
 
-The git tag `experiments-final` marks the code of the 224 runs. The template `heatedCavity` was
-added after them. It is not in the benchmark, the Skill does not mention it, and no agent was
-tested on it: it changes no result of sections 6 and 9.
+The template `heatedCavity` was added after the 392 graded runs. It is not one of the 16 tasks and
+the Skill does not mention it: it changes no result of sections 6 and 9.
 
 What was checked, besides the automated tests and the 7 runs of sections 3 and 4:
 - **A new check, the conservation of heat.** The top and the bottom are insulated, so the heat that
@@ -543,3 +542,9 @@ What was checked, besides the automated tests and the 7 runs of sections 3 and 4
   settle, and the verdict is NOT CONVERGED (residuals, mass, heat and Nusselt number).
 - **Wrong settings give a warning**: a hot wall that is insulated, a wall made slip.
 - **The other cases do not change.** `cases/` is the same for the four other templates.
+- **The grader reads this case too** (`benchmark/extra_tasks.json`). A scripted solution passes
+  every criterion; a script that stops after 60 iterations and claims convergence is rejected (its
+  Nusselt numbers are 37 % and 17 % too low).
+- **The agent can use it.** Claude Haiku 5.5 with our tools solved the same request three times out
+  of three ([details](benchmark.md#after-the-experiments-the-heated-cavity)). The agent alone was not
+  tried.
