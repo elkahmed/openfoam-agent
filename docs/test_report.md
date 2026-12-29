@@ -1,7 +1,7 @@
 # Test report
 
 What was tested, how, and the results. Four levels: the code (automated tests), the
-convergence checks (on the 32 study runs), the CFD results (against reference data) and the
+convergence checks (on the 43 study runs), the CFD results (against reference data) and the
 benchmark itself (scripted oracle and naive control). The agent experiment comes last.
 
 ## 1. Environment
@@ -16,32 +16,32 @@ benchmark itself (scripted oracle and naive control). The agent experiment comes
 
 ## 2. Automated tests
 
-`make test` (pytest): **126 tests**, all passed. The 10 Docker tests are skipped when Docker is
-not running (`make test-fast`: 116 tests, 3 s).
+`make test` (pytest): **134 tests**, all passed. The 11 Docker tests are skipped when Docker is
+not running (`make test-fast`: 123 tests, 3 s).
 
 | File | Tests | What is verified |
 |---|---:|---|
 | `test_foamdict.py` | 10 | OpenFOAM dictionary parser and writer: nested dictionaries, regular-expression keys (quoted or not), a change touches only the value, missing entries are inserted, a boundary condition is replaced, entries are removed, syntax errors are reported with their line |
 | `test_logs.py` | 5 | log parser on a converged simpleFoam log, a crashed log, a fatal error, a checkMesh log; the velocity probes, also when the solver stopped before writing any |
-| `test_templates.py` | 9 | the four templates; out-of-range or wrong-type values are rejected with a message; derived Reynolds number and inlet turbulence; for the sphere, the Reynolds number and the cell size at the wall |
+| `test_templates.py` | 9 | the five templates; out-of-range or wrong-type values are rejected with a message; derived Reynolds number and inlet turbulence; for the sphere, the Reynolds number and the cell size at the wall |
 | `test_server.py` | 2 | MCP server through an in-process client: the 20 tools are listed with descriptions; tool errors reach the client with their message (not "Error executing tool") |
 | `test_studies_and_grader.py` | 9 | grid convergence index (recovers order 2 and the exact value on a manufactured sequence; refuses divergent sequences); the grader's reading of the final answer (convergence line, wording, reported values in h, m or mm) |
 | `test_benchmark.py` | 43 | benchmark harness: the agent's workspace holds neither the task nor its name (every level-3 task); the sphere tasks and the grader's recognition of a sphere case; the counts of refused runs and plausibility warnings from the run history and the transcript; the four agent configurations differ only by the MCP server and the Skill; Fisher exact test (reproduces p = 8.7e-12 of the main experiment) and sign test; comparisons use only the tasks both configurations ran; water volumes written in scientific notation (6.46 × 10⁻⁴ m³, 0.646 L); the pitzDaily inlet set-up (following the velocity by boundary condition or by hand, the tutorial's values kept, other values, `$internalField`); since the final experiment: Codex's events read like Claude Code's transcripts, L3-short answers that state the short run in plain words (and not those that only give the fix), a `controlDict` written on one line continued from its latest time and written as text, the relaxation factor of U however it is written, the time folder of the last run, a sphere mesh written by a script, the solvers started in the shell, and the runs that ran every requested case (success counted by completion) |
-| `test_physics.py` | 29 | plausibility of the physical settings against the template: gravity (reversed, sideways, the Moon's magnitude, zero, small deviations accepted), inlet velocity (reversed, along the patch, zero), fluid properties (swapped densities, negative values, with or without dimensions); the role of the condition on each patch (a wall made slip, an outlet that imposes a velocity, an inlet that imposes nothing, a lid that stops); the four ready-to-run cases get no warning; the L3-dambreak fault is flagged; unreadable files and unknown templates do not fail |
+| `test_physics.py` | 31 | plausibility of the physical settings against the template: gravity (reversed, sideways, the Moon's magnitude, zero, small deviations accepted), inlet velocity (reversed, along the patch, zero), fluid properties (swapped densities, negative values, with or without dimensions); the role of the condition on each patch (a wall made slip, an outlet that imposes a velocity, an inlet that imposes nothing, a lid that stops); the five ready-to-run cases get no warning; the L3-dambreak fault is flagged; unreadable files and unknown templates do not fail |
 | `test_retry_limit.py` | 4 | runs counted since the case was created or its last converged verdict; the fourth run without a converged result is refused and recorded; a converged run resets the count; through the MCP client, `run_solver` has no argument to lift the limit and its description gives it; a run stopped by the time limit counts as an attempt |
 | `test_cases.py` | 2 | `cases/` matches what `create_case` writes today (Docker), and the pattern of the files that `./Allrun` writes |
 | `test_sphere.py` | 5 | the sphere case is written by code and its patch names are known before the mesh exists; a sphere made slip is flagged; the cached template is rebuilt when the code changes; end to end (Docker): snappyHexMesh, checkMesh, simpleFoam, verdict CONVERGED and Cd within 5 % of the standard curve |
+| `test_heated_cavity.py` | 6 | the heated cavity is written by code, with the temperatures of the two walls and the Rayleigh number; a warning above the range compared with published values; an insulated hot wall is flagged; the Nusselt number and the heat balance read from the monitors, and a heat balance that does not close is refused; end to end (Docker): verdict CONVERGED and a Nusselt number within 3 % of the published value on a coarse mesh |
 | `test_integration.py` (Docker) | 8 | end-to-end runs: cavity (mesh, solve, checks, figures); pitzDaily at 10 m/s (verdict CONVERGED, x_r / h within 2 % of 7.02, field figures, report); wrong patch name found before running; missing 0/epsilon found and restored; unknown case and out-of-range parameter; damBreak water balance with the water that leaves through the top; damBreak with reversed gravity (converged, with the gravity warning); a command that reaches its time limit no longer runs in its container |
 
-Slowest tests: pitzDaily end-to-end 19.9 s, damBreak 7.0 s, cavity 4.6 s, damBreak with
-reversed gravity 2.8 s.
+Slowest tests: pitzDaily end to end 21.5 s, sphere 19.4 s, damBreak 7.3 s, heated cavity 5.7 s,
+cavity 4.5 s.
 
 ## 3. The convergence checks on the study runs
 
-`check_convergence` was applied to the 32 runs of the studies (`results/studies/*.json`):
-18 CONVERGED, 10 CONVERGED WITH WARNINGS, 4 NOT CONVERGED (the 8 sphere runs are in the last
-two rows). Each verdict was compared with
-what the run actually shows, by running longer or with tighter settings:
+`check_convergence` was applied to the 43 runs of the studies (`results/studies/*.json`):
+25 CONVERGED, 14 CONVERGED WITH WARNINGS, 4 NOT CONVERGED. Each verdict was compared with what the
+run actually shows, by running longer or with tighter settings:
 
 | Runs | Verdict | Is it right? |
 |---|---|---|
@@ -49,9 +49,11 @@ what the run actually shows, by running longer or with tighter settings:
 | pitzDaily 5 m/s, relaxation 0.9 | NOT CONVERGED: the pressure difference oscillates by about 5 % until iteration 5000 | yes: the SIMPLE iterations never settle |
 | pitzDaily 5 m/s, relaxation 0.5 | NOT CONVERGED: residuals below the tolerance at iteration 2014, but the pressure difference still drifts by 5.9 % | yes: the residual check alone would have accepted it |
 | 1e-5 tolerance, SST, RNG, 7.5 m/s, 5 m/s with relaxation 0.7, meshes x0.5, x1.41, x2 | CONVERGED WITH WARNINGS: residuals on a plateau above the tolerance (Uy, p, omega), at least 2 orders of magnitude below their start | yes: the key quantity changes by less than 0.3 % over the last 10 % of the iterations (limit 1 %); where a tighter run exists (1e-5 vs 1e-4), the results differ by less than 0.3 % |
+| pitzDaily 10 m/s, 8 000 iterations at four relaxation factors (0.5 to 0.9), with a tolerance out of reach (1e-8) | CONVERGED WITH WARNINGS: residuals on a plateau above the tolerance | yes: the key quantity changes by less than 0.01 % over the last 10 % of the iterations |
 | other pitzDaily runs, 4 cavity runs, damBreak | CONVERGED | yes |
 | sphere, 4 meshes at Re = 100 and Re = 20 to 150 on the finest | CONVERGED | yes: Cd changes by 0.17 % from the 59k to the 251k mesh, and is within 1.5 % of the standard curve |
 | sphere, Re = 200 on the finest mesh | CONVERGED WITH WARNINGS: the velocity residuals stall at 2.5e-6 (tolerance 1e-6) after 2000 iterations | yes: Cd no longer changes, and it is 0.7 % from the standard curve |
+| heated cavity, 4 meshes at Ra = 1e5 and Ra = 1e3 to 1e6 on the finest | CONVERGED | yes: the Nusselt number changes by less than 0.02 % over the last 10 % of the iterations, and on the finest mesh it is at most 0.7 % from the published values. On the coarsest mesh (20 x 20) it is 8 % too high although the run has converged: the check does not see the error of the mesh |
 
 Before the third verdict was introduced, the 9 runs of the fourth row were all judged NOT
 CONVERGED (see the development log).
@@ -64,6 +66,7 @@ CONVERGED (see the development log).
 | damBreak (tutorial) | conservation of the water | balance error 0.0002 %, counting the 2.16 % of the water that leaves through the open top ([table](../results/tables/dambreak.md)) |
 | pitzDaily mesh study (3 093 to 48 900 cells) | mesh independence | x_r / h varies by 1.2 %; C_p changes by 36 %: not mesh-independent, with the first-cell y+ falling from 31 to 5 ([table](../results/tables/mesh_study.md)) |
 | Sphere, Re = 100, surface levels 2 to 5 (19k to 251k cells), then Re = 20 to 200 | standard drag curve of Clift, Grace & Weber (1978) | Cd 1.101 on the finest mesh (+1.3 %), extrapolated 1.100, GCI 0.11 %; from Re = 20 to 200, +0.7 to +1.5 % ([mesh](../results/tables/sphere_mesh.md), [Reynolds number](../results/tables/sphere_re.md)) |
+| Heated cavity, Ra = 1e5 on 20 x 20 to 160 x 160 cells, then Ra = 1e3 to 1e6 on 160 x 160 | de Vahl Davis (1983), as quoted by the validation pages of Cardinal ([source](../validation/de_vahl_davis1983.csv)) | Nusselt number 4.528 at Ra = 1e5 (+0.2 %), extrapolated 4.522, GCI 0.17 %; from Ra = 1e3 to 1e6, largest difference 0.7 % on the Nusselt number and 0.6 % on the largest velocities ([mesh](../results/tables/heated_mesh.md), [Rayleigh number](../results/tables/heated_ra.md), [figure](../results/figures/heated_cavity.png)) |
 | pitzDaily reattachment length, 4 turbulence models at 10 m/s | Pitz & Daily (1983), experiment: 7 step heights at Re_h = 22 100, quoted to the nearest step height by Cannon et al. (2001) ([source](../validation/pitz_daily1983.json)) | k-epsilon 7.02 h (+0.3 %); RNG 7.65 h (+9 %), SST 7.88 h (+13 %), realizable 8.17 h (+17 %, on the contraction wall) ([table](../results/tables/turbulence_models.md), [figure](../results/figures/turbulence_models_reattachment.png)) |
 
 ## 5. Validation of the benchmark
@@ -136,10 +139,9 @@ results.
 ### Main experiment
 
 72 runs on 19 December 2026 (12 tasks x 2 conditions x 3 repetitions, Claude Haiku 5.5, Claude
-Code 2.1.353, four runs at a time). The agents used the code of commit a22a935; `openfoam_agent/`,
-the Skill and the benchmark prompts of these tasks have not changed since. All 72 runs finished
-without an agent error; together they cost 1.04 USD at API prices. They were graded again with
-the final grader (after the correction described below): no grade changed.
+Code 2.1.353, four runs at a time). The agents used the code of commit a22a935. All 72 runs
+finished without an agent error; together they cost 1.04 USD at API prices. They were graded again
+with the final grader (after the correction described below): no grade changed.
 
 | | Claude Code alone | Claude Code + MCP + Skill |
 |---|---:|---:|
@@ -371,7 +373,7 @@ Every task, answer, grade and transcript of the 168 runs is kept in
   fluid properties and the role of each boundary condition (section 8).
 - The grader's references depend on the set-up: two inlet set-ups are recognised for pitzDaily
   (section 6); a case set up in a third way is compared with the templates' set-up.
-- The Docker tests need the 1 GB OpenFOAM image and take about 50 s.
+- The Docker tests need the 1 GB OpenFOAM image and take about a minute.
 
 ## 8. After the experiment: retry limit, plausibility check, ready-to-run cases
 
@@ -441,6 +443,7 @@ with `./Allrun` in the Docker image (18 s for the three):
 | cavity | 400 | Mesh OK | 100 time steps to t = 0.5 s |
 | damBreak | 2 268 | Mesh OK | 501 time steps to t = 1 s |
 | sphere (added later, with its template) | 58 787 (snappyHexMesh) | Mesh OK | converged in 142 iterations, Cd = 1.103 |
+| heatedCavity (added later, with its template) | 6 400 | Mesh OK | converged in 479 iterations, Nusselt number 4.546 |
 
 `./Allclean` returns each case to its exact original state (`diff -r` finds no difference).
 After a run, the three folders hold 1 323 files, of which git sees only the 45 files of the
@@ -526,3 +529,17 @@ is still rejected on 5 of 5. The relaxation rule was checked on the histories of
 runs: no stopping point more than 0.75 % from the final value passes it, nor any point of the
 oscillating run at 5 m/s.
 
+## 10. After the final experiment: the heated cavity
+
+The git tag `experiments-final` marks the code of the 224 runs. The template `heatedCavity` was
+added after them. It is not in the benchmark, the Skill does not mention it, and no agent was
+tested on it: it changes no result of sections 6 and 9.
+
+What was checked, besides the automated tests and the 7 runs of sections 3 and 4:
+- **A new check, the conservation of heat.** The top and the bottom are insulated, so the heat that
+  enters by the hot wall must leave by the cold wall. `check_convergence` asks for a difference
+  below 0.1 %; it is at most 0.0014 % in the 7 runs.
+- **A mesh that is too coarse is refused.** At Ra = 1e6 on 20 x 20 cells the iterations never
+  settle, and the verdict is NOT CONVERGED (residuals, mass, heat and Nusselt number).
+- **Wrong settings give a warning**: a hot wall that is insulated, a wall made slip.
+- **The other cases do not change.** `cases/` is the same for the four other templates.

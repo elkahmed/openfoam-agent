@@ -1,9 +1,10 @@
 # CFD studies and validation
 
-These studies answer one question before we let an agent work on the four cases: what does a
-correct and converged result look like?
+These studies answer one question before we let an agent work on our cases: what does a
+correct and converged result look like? The last one, the heated cavity, was added after the
+experiments with the agents.
 
-`make studies` runs the 32 cases below (about an hour with 6 in parallel) and `make figures`
+`make studies` runs the 43 cases below (about an hour with 6 in parallel) and `make figures`
 draws the figures and tables in `results/figures` and `results/tables`.
 
 ## Completion is not convergence
@@ -115,3 +116,29 @@ wake length was not compared with published values.
 ![Sphere](../results/figures/sphere_study.png)
 
 ![Sphere, velocity on the mid-plane](../results/figures/sphere_velocity_field.png)
+
+## Heated cavity: heat transfer against de Vahl Davis (1983)
+
+A closed square box of 0.1 m filled with air. The left wall is hot, the right wall is cold, the
+top and the bottom are insulated. The air rises along the hot wall and comes down along the cold
+wall. In the other cases the solver computes the velocity and the pressure, plus the turbulence
+or the fraction of water. Here it also solves an equation for the temperature, and the
+temperature moves the air, because hot air is lighter (buoyantBoussinesqSimpleFoam, Boussinesq
+approximation, laminar).
+
+The key quantity is the average Nusselt number of the hot wall: the heat that crosses the box,
+divided by the heat that would cross it if the air did not move. We ran four temperature
+differences from 0.01 to 10 K, which give Rayleigh numbers from 1e3 to 1e6, on 160 x 160 cells.
+The largest difference with the values of de Vahl Davis (1983) is 0.7 % on the Nusselt number, and
+0.6 % on the largest velocities of the centrelines ([table](../results/tables/heated_ra.md)).
+
+![Heated cavity](../results/figures/heated_cavity.png)
+
+At Ra = 1e5, the difference falls from 8 % on 20 x 20 cells to 0.6 % on 80 x 80 (the default
+mesh of the template) and 0.2 % on 160 x 160. The observed order is 2.0 and the grid convergence
+index 0.17 % on the finest mesh ([table](../results/tables/heated_mesh.md)). The 7 runs converge,
+and the heat that enters by the hot wall leaves by the cold wall (largest difference 0.0014 %).
+
+The reference values come from the validation pages of Cardinal (Argonne National Laboratory),
+which quote them ([source](../validation/de_vahl_davis1983.csv)); we did not read the original
+article.

@@ -12,6 +12,11 @@
   discretization in CFD applications. J. Fluids Eng. 130(7), 078001.
 - Clift, R., Grace, J. R. & Weber, M. E. (1978). Bubbles, Drops, and Particles. Academic
   Press, New York.
+- de Vahl Davis, G. (1983). Natural convection of air in a square cavity: a bench mark
+  numerical solution. Int. J. Numer. Methods Fluids 3(3), 249-264.
+  https://doi.org/10.1002/fld.1650030305. Values taken from the validation pages of Cardinal,
+  Argonne National Laboratory,
+  https://cardinal.cels.anl.gov/vv/square_cavity_natural_convection.html
 - Launder, B. E. & Spalding, D. B. (1974). The numerical computation of turbulent flows.
   Comput. Methods Appl. Mech. Eng. 3(2), 269-289.
 - Menter, F. R. (1994). Two-equation eddy-viscosity turbulence models for engineering

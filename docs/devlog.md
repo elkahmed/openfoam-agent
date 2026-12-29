@@ -276,3 +276,24 @@ the midterm defense.
   `check_convergence` refused it, because the pressure was still changing by 4.8 %. The agent used
   a stricter tolerance, and the second run converged after 373 iterations. The recording is shown
   at its real speed, with short texts. It replaces the first version of 22 December.
+
+## 2026-12-29: a case with heat transfer
+
+At the midterm defense we had shown only pitzDaily, and we were asked for a case with more complex
+equations. damBreak and the sphere had been added since. We added a case with heat transfer.
+
+- **The `heatedCavity` template.** A closed box of air with a hot wall and a cold wall, solved by
+  buoyantBoussinesqSimpleFoam: an equation for the temperature is added to those of the flow, and
+  the temperature moves the air. The key quantity is the average Nusselt number, and
+  `check_convergence` also checks that the heat that enters leaves.
+- **Validation.** 7 simulations, from Ra = 1e3 to 1e6. On 160 x 160 cells, the Nusselt number is
+  at most 0.7 % from the values of de Vahl Davis (1983).
+- **Iterations that did not settle.** With the first relaxation factors (0.8 for the velocity), the
+  coarse meshes oscillated and `check_convergence` refused them. With 0.7 they converge.
+- **A patch pattern that hid a wall.** The first version named the walls with a regular expression
+  in the field files, and the check of the boundary conditions did not see them. Each wall is now
+  written by its name.
+- **Not in the benchmark.** The case came after the experiments: the agents were not tested on it.
+- **A wrong count.** The documents said that the studies had 32 simulations. The 4 runs on the
+  relaxation factor, added on 21 December, were missing: there were 36, and there are now 43.
+- **Tests**: 8 more, 134 in all.

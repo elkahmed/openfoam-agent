@@ -53,7 +53,7 @@ You need Docker, Python 3.12 or newer, and [Claude Code](https://claude.com/clau
 ```bash
 make setup        # Python environment, and the link that lets Claude Code find the Skill
 make image        # downloads OpenFOAM v2406 for Docker (about 1 GB)
-make test         # 126 tests (the 10 that need Docker are skipped if it is not running)
+make test         # 134 tests (the 11 that need Docker are skipped if it is not running)
 claude            # start the agent in this folder, and approve the "openfoam" MCP server
 ```
 
@@ -85,7 +85,7 @@ print(oa.compute_reattachment("pitz_U15"))             # x_r = 0.180 m = 7.08 h
 Every tool returns structured data, and an error comes back as a message that says what to do
 next. The arguments are listed in [results/tables/mcp_tools.md](results/tables/mcp_tools.md).
 
-The agent works on four cases. They can also be run without the agent, see
+The agent works on five cases. They can also be run without the agent, see
 [cases/README.md](cases/README.md).
 
 | Case | Solver | Flow |
@@ -94,12 +94,14 @@ The agent works on four cases. They can also be run without the agent, see
 | `cavity` | icoFoam | transient, laminar, 2D: lid-driven cavity |
 | `damBreak` | interFoam | transient, water and air: collapse of a water column |
 | `sphere` | simpleFoam | steady, laminar, 3D: flow past a sphere, meshed with snappyHexMesh |
+| `heatedCavity` | buoyantBoussinesqSimpleFoam | steady, laminar, 2D, with heat transfer: air between a hot wall and a cold wall |
 
 ## When is a result converged?
 
 `check_convergence` looks at four things: the solver ended cleanly, the residuals are below
 their tolerance (or the end time is reached with an acceptable Courant number), mass is
-conserved, and the key quantity of the case no longer changes. It gives one of three verdicts.
+conserved (and heat, for the heated cavity), and the key quantity of the case no longer changes.
+It gives one of three verdicts.
 
 | Verdict | Meaning |
 |---|---|
@@ -122,11 +124,12 @@ Two rules are written in the code, so the agent cannot skip them inside the tool
 | cavity, Re = 100 | Ghia et al. (1982): velocity profiles | within 1.3 % of the lid velocity |
 | damBreak | conservation of the water | balance closed, error of 0.0002 % |
 | sphere, Re = 100 | standard drag curve (Clift et al., 1978): Cd = 1.087 | Cd = 1.101 (+1.3 %) |
+| heated cavity, Ra = 1e3 to 1e6 | de Vahl Davis (1983): heat that crosses the box (Nusselt number) | largest difference 0.7 % |
 
 The studies also show why the check above matters: with the residual tolerance of the tutorial
 (1e-3), pitzDaily stops after 283 iterations while its pressure difference still changes by
 4.8 %. With 1e-4 it stops after 373 iterations and the change is 0.17 %. All the studies
-(tolerance, velocity, turbulence model, mesh, relaxation) are in
+(tolerance, velocity, turbulence model, mesh, relaxation, heat transfer) are in
 [docs/cfd_studies.md](docs/cfd_studies.md).
 
 ## Repository
@@ -134,9 +137,9 @@ The studies also show why the check above matters: with the residual tolerance o
 ```
 openfoam_agent/   the MCP server (server.py) and the tools behind it
 skills/           the Skill that Claude Code loads
-cases/            the four OpenFOAM cases, ready to run
+cases/            the five OpenFOAM cases, ready to run
 studies/          CFD studies, figures and tables
-validation/       reference data (Ghia 1982, Pitz & Daily 1983)
+validation/       reference data (Ghia 1982, Pitz & Daily 1983, de Vahl Davis 1983)
 benchmark/        tasks, agent runners, grader, statistics
 tests/            automated tests
 results/          figures, tables, study data, and the records of all the agent runs
@@ -152,14 +155,16 @@ docs/             detailed documentation
 | [docs/grader_audit.md](docs/grader_audit.md) | check of the grader against 28 runs read one by one |
 | [docs/references.md](docs/references.md) | references |
 
-`make studies` runs the 32 simulations of the CFD studies again (about an hour), and
+`make studies` runs the 43 simulations of the CFD studies again (about an hour), and
 `make figures` redraws the figures and tables from the data in `results/studies` (the images of
 the flow fields also need the folders that `make studies` writes). Package versions are pinned
 in `requirements.txt`.
 
 ## Limits
 
-- The four geometries are fixed. A new geometry needs a new template, as we did for the sphere.
+- The five geometries are fixed. A new geometry needs a new template, as we did for the sphere.
+- The heated cavity was added after the experiments: the agents were not tested on it, and the
+  Skill does not mention it.
 - The Skill was written with what we learned on the same cases as the benchmark, except the
   sphere.
 - An agent that runs the solver from its shell goes around our checks. Sonnet did it in 14 of
