@@ -117,7 +117,7 @@ def write_report(name: str, request: str | None = None, conclusions: str | None 
                      f"`$FOAM_TUTORIALS/{template.tutorial}`")
         else:
             L.append(f"- Case template: **{template.name}**, written by openfoam_agent "
-                     f"(no OpenFOAM tutorial has this geometry)")
+                     f"(no OpenFOAM tutorial has this case)")
         L.append(f"- Physics: {template.physics}")
         L.append(f"- Equations: {template.equations}")
     L.append(f"- Solver: `{app}`")
